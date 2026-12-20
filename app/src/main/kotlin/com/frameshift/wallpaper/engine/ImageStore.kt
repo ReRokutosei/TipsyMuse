@@ -1,6 +1,7 @@
 package com.frameshift.wallpaper.engine
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
 import com.frameshift.wallpaper.model.AppSettings
@@ -12,6 +13,33 @@ import java.util.UUID
 object ImageStore {
     fun originalsDir(context: Context): File = File(context.filesDir, "originals").apply { mkdirs() }
     fun renderedDir(context: Context): File = File(context.filesDir, "rendered").apply { mkdirs() }
+
+    fun analyzeWithOptionalOnnx(
+        context: Context,
+        originalPath: String,
+        targetRatio: Float,
+        settings: AppSettings,
+    ): Pair<ExtractedColors, FramingAnalysis> {
+        val thumb = WallpaperRenderer.decodeThumbnail(originalPath, maxEdge = 180)
+        return try {
+            val mask = if (settings.useOnnxSubjectDetection) {
+                OnnxSubjectDetector.detectMask(context, thumb, thumb.width, thumb.height)
+            } else {
+                null
+            }
+            val colors = ColorExtractor.extract(thumb, subjectMask = mask)
+            val framing = SmartFramingEngine.analyze(
+                context = context,
+                thumb = thumb,
+                targetRatio = targetRatio,
+                policy = settings.defaultFitPolicy,
+                onnxMask = mask,
+            )
+            colors to framing
+        } finally {
+            thumb.recycle()
+        }
+    }
 
     fun importAndAnalyze(
         context: Context,
@@ -25,30 +53,25 @@ object ImageStore {
 
         context.contentResolver.openInputStream(uri)?.use { input ->
             FileOutputStream(originalFile).use { output -> input.copyTo(output) }
-        } ?: error("无法读取所选图片")
+        } ?: error("Cannot read image")
 
         val screen = WallpaperRenderer.targetScreenSize(context)
         val targetRatio = screen.x.toFloat() / screen.y.toFloat()
 
-        val thumb = WallpaperRenderer.decodeThumbnail(originalFile.absolutePath, maxEdge = 180)
-        val srcW: Int
-        val srcH: Int
-        val colors: ExtractedColors
-        val framing: FramingAnalysis
-        try {
-            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            android.graphics.BitmapFactory.decodeFile(originalFile.absolutePath, bounds)
-            val rot = WallpaperRenderer.decodeThumbnail(originalFile.absolutePath, maxEdge = 32)
-            val swapped = (bounds.outWidth > bounds.outHeight) != (rot.width > rot.height)
-            srcW = if (swapped) bounds.outHeight else bounds.outWidth
-            srcH = if (swapped) bounds.outWidth else bounds.outHeight
-            rot.recycle()
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(originalFile.absolutePath, bounds)
+        val rot = WallpaperRenderer.decodeThumbnail(originalFile.absolutePath, maxEdge = 32)
+        val swapped = (bounds.outWidth > bounds.outHeight) != (rot.width > rot.height)
+        val srcW = if (swapped) bounds.outHeight else bounds.outWidth
+        val srcH = if (swapped) bounds.outWidth else bounds.outHeight
+        rot.recycle()
 
-            colors = ColorExtractor.extract(thumb)
-            framing = SmartFramingEngine.analyze(thumb, targetRatio, settings.defaultFitPolicy)
-        } finally {
-            thumb.recycle()
-        }
+        val (colors, framing) = analyzeWithOptionalOnnx(
+            context = context,
+            originalPath = originalFile.absolutePath,
+            targetRatio = targetRatio,
+            settings = settings,
+        )
 
         val renderedFile = File(renderedDir(context), "$id.jpg")
         val recipe = WallRecipe(
@@ -71,6 +94,7 @@ object ImageStore {
             seamSoften = settings.defaultSeamSoften,
             enabled = true,
             autoReason = framing.reason,
+            usedOnnxMask = framing.usedOnnxMask,
         )
 
         WallpaperRenderer.renderAndSaveFull(context, recipe, renderedFile)

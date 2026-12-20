@@ -18,9 +18,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.BitmapFactory
-import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import com.frameshift.wallpaper.R
 import com.frameshift.wallpaper.data.WallRepository
 import com.frameshift.wallpaper.engine.WallpaperRenderer
 import com.frameshift.wallpaper.model.RotationInterval
@@ -46,19 +46,20 @@ object RotationEngine {
                 WallpaperRenderer.renderAndSaveFull(context, recipe, renderedFile)
             }
             val bitmap = BitmapFactory.decodeFile(renderedFile.absolutePath)
-                ?: error("成品图片解码失败: ${renderedFile.name}")
+                ?: error("Decode failed: ${renderedFile.name}")
             val returnedId = try {
                 WallpaperManager.getInstance(context).setBitmap(bitmap, null, false, target.flag)
             } finally {
                 bitmap.recycle()
             }
             val now = System.currentTimeMillis()
-            repo.updateWall(recipe.copy(lastShownAt = now))
+            val latest = repo.walls.value.firstOrNull { it.id == recipe.id } ?: recipe
+            repo.updateWall(latest.copy(lastShownAt = now))
             repo.updateSettings { it.copy(lastWallId = recipe.id, lastRotatedAt = now) }
-            repo.log("已切换 [$source -> ${target.label}] ${recipe.displayName} (id=$returnedId)")
+            repo.log("Applied [$source -> ${target.name}] ${recipe.displayName} id=$returnedId")
             true
         } catch (t: Throwable) {
-            repo.log("切换失败 [$source -> ${target.label}] ${recipe.displayName}: ${t.javaClass.simpleName}: ${t.message}")
+            repo.log("Apply failed [$source -> ${target.name}] ${recipe.displayName}: ${t.javaClass.simpleName}: ${t.message}")
             false
         }
     }
@@ -67,7 +68,7 @@ object RotationEngine {
         val repo = WallRepository.get(context)
         val enabled = repo.walls.value.filter { it.enabled }
         if (enabled.isEmpty()) {
-            repo.log("跳过轮换 [$source]: 没有已启用的壁纸")
+            repo.log("Skip [$source]: empty queue")
             return false
         }
         val settings = repo.settings.value
@@ -91,8 +92,7 @@ object RotationEngine {
             pool.first()
         } else {
             val delta = if (forward) 1 else -1
-            val nextIdx = (idx + delta + pool.size) % pool.size
-            pool[nextIdx]
+            pool[(idx + delta + pool.size) % pool.size]
         }
     }
 }
@@ -104,12 +104,13 @@ object RotationScheduler {
 
     fun sync(context: Context) {
         val appCtx = context.applicationContext
-        val settings = WallRepository.get(appCtx).settings.value
+        val repo = WallRepository.get(appCtx)
+        val settings = repo.settings.value
         if (!settings.rotationEnabled) {
             cancelAlarm(appCtx)
             cancelJob(appCtx)
             ScreenEventService.stop(appCtx)
-            WallRepository.get(appCtx).updateSettings { it.copy(nextRotationAt = 0L) }
+            repo.updateSettings { it.copy(nextRotationAt = 0L) }
             return
         }
 
@@ -120,7 +121,7 @@ object RotationScheduler {
         } else {
             cancelAlarm(appCtx)
             cancelJob(appCtx)
-            WallRepository.get(appCtx).updateSettings { it.copy(nextRotationAt = 0L) }
+            repo.updateSettings { it.copy(nextRotationAt = 0L) }
             ScreenEventService.start(appCtx)
         }
     }
@@ -139,12 +140,11 @@ object RotationScheduler {
             }
             WallRepository.get(appCtx).updateSettings { it.copy(nextRotationAt = triggerAt) }
         } catch (t: Throwable) {
-            WallRepository.get(appCtx).log("闹钟调度失败: ${t.javaClass.simpleName}: ${t.message}")
+            WallRepository.get(appCtx).log("Alarm error: ${t.javaClass.simpleName}: ${t.message}")
         }
     }
 
     private fun scheduleBackupJob(context: Context, interval: RotationInterval) {
-        // Android enforces >= 15min periodic JobInfo
         val periodicMs = interval.intervalMs.coerceAtLeast(15 * 60_000L)
         val js = context.getSystemService(JobScheduler::class.java)
         val info = JobInfo.Builder(
@@ -154,7 +154,10 @@ object RotationScheduler {
             .setPeriodic(periodicMs)
             .setPersisted(true)
             .build()
-        runCatching { js.schedule(info) }
+        try {
+            js.schedule(info)
+        } catch (_: Throwable) {
+        }
     }
 
     private fun cancelAlarm(context: Context) {
@@ -214,11 +217,9 @@ class RotationJobService : JobService() {
         val appCtx = applicationContext
         rotationExecutor.execute {
             try {
-                val repo = WallRepository.get(appCtx)
-                val settings = repo.settings.value
+                val settings = WallRepository.get(appCtx).settings.value
                 if (settings.rotationEnabled && settings.interval.isTimed) {
                     val elapsed = System.currentTimeMillis() - settings.lastRotatedAt
-                    // Only fire fallback if the exact alarm missed its window by > 80% of interval
                     if (elapsed >= (settings.interval.intervalMs * 0.90).toLong()) {
                         RotationEngine.rotateStep(appCtx, "job_fallback")
                         RotationScheduler.scheduleNextAlarm(appCtx, settings.interval)
@@ -261,13 +262,18 @@ class ScreenEventService : Service() {
             addAction(Intent.ACTION_USER_PRESENT)
         }
         registerReceiver(rx, filter, RECEIVER_NOT_EXPORTED)
-        WallRepository.get(this).log("屏幕事件监听服务已启动")
+        WallRepository.get(this).log("ScreenEventService started")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
     override fun onDestroy() {
-        receiver?.let { runCatching { unregisterReceiver(it) } }
+        receiver?.let {
+            try {
+                unregisterReceiver(it)
+            } catch (_: Throwable) {
+            }
+        }
         receiver = null
         super.onDestroy()
     }
@@ -276,31 +282,33 @@ class ScreenEventService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         val chId = "frameshift_events"
         nm.createNotificationChannel(
-            NotificationChannel(chId, "FrameShift 壁纸轮换", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(
+                chId,
+                getString(R.string.notif_channel_name),
+                NotificationManager.IMPORTANCE_LOW,
+            ),
         )
         val notification = Notification.Builder(this, chId)
-            .setSmallIcon(android.R.drawable.ic_menu_gallery)
-            .setContentTitle("FrameShift 正在守护壁纸轮换")
-            .setContentText("按熄屏/解锁事件自动切换")
+            .setSmallIcon(R.drawable.ic_stat_frameshift)
+            .setContentTitle(getString(R.string.notif_title))
+            .setContentText(getString(R.string.notif_text))
             .setOngoing(true)
             .build()
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(4301, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(4301, notification)
-        }
+        startForeground(4301, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
     }
 
     companion object {
         fun start(context: Context) {
-            runCatching {
+            try {
                 context.startForegroundService(Intent(context, ScreenEventService::class.java))
+            } catch (_: Throwable) {
             }
         }
 
         fun stop(context: Context) {
-            runCatching {
+            try {
                 context.stopService(Intent(context, ScreenEventService::class.java))
+            } catch (_: Throwable) {
             }
         }
     }

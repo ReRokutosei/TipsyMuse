@@ -2,7 +2,6 @@ package com.frameshift.wallpaper.engine
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -15,56 +14,76 @@ data class ExtractedColors(
 )
 
 object ColorExtractor {
-    fun extract(thumb: Bitmap): ExtractedColors {
+    /**
+     * Extracts dominant top, bottom, and full-border colors.
+     * When [subjectMask] (same width*height as [thumb], 0..1 foreground confidence) is provided,
+     * foreground pixels are down-weighted/excluded so character hair or clothes don't tint the backdrop.
+     */
+    fun extract(thumb: Bitmap, subjectMask: FloatArray? = null): ExtractedColors {
         val w = thumb.width
         val h = thumb.height
         val pixels = IntArray(w * h)
         thumb.getPixels(pixels, 0, w, 0, 0, w, h)
+        val hasMask = subjectMask != null && subjectMask.size == pixels.size
 
-        val bandH = max(2, (h * 0.12f).roundToInt())
-        val sideW = max(2, (w * 0.08f).roundToInt())
+        val bandH = max(2, (h * 0.14f).roundToInt())
+        val sideW = max(2, (w * 0.10f).roundToInt())
 
-        val topSamples = ArrayList<Int>(w * bandH)
-        val bottomSamples = ArrayList<Int>(w * bandH)
-        val borderSamples = ArrayList<Int>((w * bandH * 2) + (h * sideW * 2))
+        val topBg = ArrayList<Int>()
+        val topAll = ArrayList<Int>()
+        val bottomBg = ArrayList<Int>()
+        val bottomAll = ArrayList<Int>()
+        val borderBg = ArrayList<Int>()
+        val borderAll = ArrayList<Int>()
 
         for (y in 0 until h) {
             val isTop = y < bandH
             val isBottom = y >= h - bandH
             val rowOffset = y * w
             for (x in 0 until w) {
-                val c = pixels[rowOffset + x]
+                val idx = rowOffset + x
+                val c = pixels[idx]
                 if (Color.alpha(c) < 200) continue
                 val isSide = x < sideW || x >= w - sideW
+                val isBg = !hasMask || subjectMask[idx] < 0.35f
+
                 if (isTop) {
-                    topSamples.add(c)
-                    borderSamples.add(c)
+                    topAll.add(c)
+                    borderAll.add(c)
+                    if (isBg) {
+                        topBg.add(c)
+                        borderBg.add(c)
+                    }
                 } else if (isBottom) {
-                    bottomSamples.add(c)
-                    borderSamples.add(c)
+                    bottomAll.add(c)
+                    borderAll.add(c)
+                    if (isBg) {
+                        bottomBg.add(c)
+                        borderBg.add(c)
+                    }
                 } else if (isSide) {
-                    borderSamples.add(c)
+                    borderAll.add(c)
+                    if (isBg) borderBg.add(c)
                 }
             }
         }
 
-        val rawTop = dominantColor(topSamples, fallback = Color.rgb(48, 56, 68))
-        val rawBottom = dominantColor(bottomSamples, fallback = rawTop)
-        val rawSolid = dominantColor(borderSamples, fallback = blendRgb(rawTop, rawBottom, 0.5f))
+        val topSource = if (topBg.size >= topAll.size / 6 && topBg.size >= 24) topBg else topAll
+        val bottomSource = if (bottomBg.size >= bottomAll.size / 6 && bottomBg.size >= 24) bottomBg else bottomAll
+        val borderSource = if (borderBg.size >= borderAll.size / 6 && borderBg.size >= 40) borderBg else borderAll
+
+        val rawTop = dominantColor(topSource, fallback = Color.rgb(48, 56, 68))
+        val rawBottom = dominantColor(bottomSource, fallback = rawTop)
+        val rawSolid = dominantColor(borderSource, fallback = blendRgb(rawTop, rawBottom, 0.5f))
 
         return ExtractedColors(rawTop = rawTop, rawBottom = rawBottom, rawSolid = rawSolid)
     }
 
-    /**
-     * Softly mutes a raw sampled color so the backdrop supports rather than competes with the art.
-     */
     fun mute(argb: Int, desaturateAmount: Float): Int {
         val hsv = FloatArray(3)
         Color.colorToHSV(argb, hsv)
         val t = desaturateAmount.coerceIn(0f, 0.85f)
-        // Scale saturation down and cap extreme neon tones softly
         val cappedSat = min(hsv[1] * (1f - t * 0.85f), 0.42f - t * 0.20f).coerceIn(0f, 1f)
-        // Gently pull pure blinding white or pitch black slightly inward for calmer wallpaper tone
         val valAdjusted = when {
             hsv[2] > 0.94f -> 0.90f - (0.04f * t)
             hsv[2] < 0.08f -> 0.08f + (0.04f * t)
@@ -76,7 +95,6 @@ object ColorExtractor {
     fun resolveGradientPair(rawTop: Int, rawBottom: Int, desaturateAmount: Float): Pair<Int, Int> {
         val top = mute(rawTop, desaturateAmount)
         val bottom = mute(rawBottom, desaturateAmount)
-        // If top & bottom are almost identical, add a whisper of luminance separation so it breathes
         if (colorDistance(top, bottom) < 12f) {
             val hsv = FloatArray(3)
             Color.colorToHSV(top, hsv)
@@ -89,7 +107,6 @@ object ColorExtractor {
 
     private fun dominantColor(samples: List<Int>, fallback: Int): Int {
         if (samples.isEmpty()) return fallback
-        // Coarse 4-bit-per-channel RGB buckets (fast, robust to small high-contrast accessories)
         val counts = HashMap<Int, Int>()
         val sumR = HashMap<Int, Long>()
         val sumG = HashMap<Int, Long>()

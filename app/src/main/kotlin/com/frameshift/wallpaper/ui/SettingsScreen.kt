@@ -13,9 +13,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.frameshift.wallpaper.BuildConfig
+import com.frameshift.wallpaper.R
 import com.frameshift.wallpaper.model.AppSettings
 import com.frameshift.wallpaper.model.BackdropStyle
 import com.frameshift.wallpaper.model.ImportFitPolicy
@@ -46,36 +49,36 @@ fun SettingsScreen(
             .padding(horizontal = 12.dp),
         contentPadding = PaddingValues(
             top = topPadding.calculateTopPadding() + 8.dp,
-            bottom = topPadding.calculateBottomPadding() + 24.dp,
+            bottom = topPadding.calculateBottomPadding() + 92.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item { SmallTitle("新图默认适配规则") }
+        item { SmallTitle(stringResource(R.string.settings_section_defaults)) }
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text("默认构图策略", fontSize = 13.sp)
+                    Text(stringResource(R.string.settings_fit_policy), fontSize = 13.sp)
                     SegmentedChoiceRow(
                         items = ImportFitPolicy.entries,
                         selected = settings.defaultFitPolicy,
-                        label = { it.label },
+                        label = { stringResource(it.labelRes) },
                         onSelect = { policy -> onUpdateDefaults { it.copy(defaultFitPolicy = policy) } },
                     )
-                    Text("默认留边背景风格", fontSize = 13.sp)
+                    Text(stringResource(R.string.settings_backdrop), fontSize = 13.sp)
                     SegmentedChoiceRow(
                         items = BackdropStyle.entries,
                         selected = settings.defaultBackdropStyle,
-                        label = { it.label },
+                        label = { stringResource(it.labelRes) },
                         onSelect = { style -> onUpdateDefaults { it.copy(defaultBackdropStyle = style) } },
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("默认背景降饱和度", fontSize = 13.sp)
+                        Text(stringResource(R.string.settings_desaturate), fontSize = 13.sp)
                         Text(
                             text = "${(settings.defaultDesaturate * 100).roundToInt()}%",
                             fontSize = 12.sp,
@@ -92,16 +95,23 @@ fun SettingsScreen(
         }
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
-                SwitchPreference(
-                    checked = settings.defaultSeamSoften,
-                    onCheckedChange = { checked -> onUpdateDefaults { it.copy(defaultSeamSoften = checked) } },
-                    title = "默认启用接缝柔化",
-                    summary = "留边画布上加微弱投影与极细描边",
-                )
+                Column {
+                    SwitchPreference(
+                        checked = settings.useOnnxSubjectDetection,
+                        onCheckedChange = { checked -> onUpdateDefaults { it.copy(useOnnxSubjectDetection = checked) } },
+                        title = stringResource(R.string.settings_onnx),
+                        summary = stringResource(R.string.settings_onnx_summary),
+                    )
+                    SwitchPreference(
+                        checked = settings.defaultSeamSoften,
+                        onCheckedChange = { checked -> onUpdateDefaults { it.copy(defaultSeamSoften = checked) } },
+                        title = stringResource(R.string.settings_seam_soften),
+                    )
+                }
             }
         }
 
-        item { SmallTitle("批量工具") }
+        item { SmallTitle(stringResource(R.string.settings_section_batch)) }
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
@@ -109,13 +119,13 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     TextButton(
-                        text = busyText ?: "用默认规则重新渲染全部图片",
+                        text = busyText ?: stringResource(R.string.settings_reprocess),
                         enabled = busyText == null,
                         onClick = onReprocessAll,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     TextButton(
-                        text = "批量导出全部成品到相册 Pictures/FrameShift",
+                        text = stringResource(R.string.settings_export_all),
                         enabled = busyText == null,
                         colors = ButtonDefaults.textButtonColorsPrimary(),
                         onClick = onExportAll,
@@ -125,28 +135,31 @@ fun SettingsScreen(
             }
         }
 
-        item { SmallTitle("运行日志 (${logs.size})") }
-        item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    TextButton(
-                        text = "清空日志",
-                        onClick = onClearLogs,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Text(
-                        text = if (logs.isEmpty()) "暂无日志" else logs.asReversed().joinToString("\n"),
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MiuixTheme.colorScheme.surfaceContainerHigh)
-                            .padding(10.dp),
-                    )
+        if (BuildConfig.DEBUG) {
+            item { SmallTitle(stringResource(R.string.settings_section_logs)) }
+            item {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        TextButton(
+                            text = stringResource(R.string.settings_clear_logs),
+                            onClick = onClearLogs,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(
+                            text = if (logs.isEmpty()) stringResource(R.string.settings_logs_empty)
+                            else logs.asReversed().joinToString("\n"),
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MiuixTheme.colorScheme.surfaceContainerHigh)
+                                .padding(10.dp),
+                        )
+                    }
                 }
             }
         }

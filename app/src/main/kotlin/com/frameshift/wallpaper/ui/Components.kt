@@ -1,5 +1,6 @@
 package com.frameshift.wallpaper.ui
 
+import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,18 +19,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.frameshift.wallpaper.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.max
-import kotlin.math.roundToInt
 
 @Composable
 fun rememberFileBitmap(path: String, version: Int, maxEdge: Int = 520): ImageBitmap? {
@@ -54,7 +59,7 @@ fun rememberFileBitmap(path: String, version: Int, maxEdge: Int = 520): ImageBit
 fun <T> SegmentedChoiceRow(
     items: List<T>,
     selected: T,
-    label: (T) -> String,
+    label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -74,7 +79,7 @@ fun <T> SegmentedChoiceRow(
                     .clip(RoundedCornerShape(9.dp))
                     .background(
                         if (isSelected) MiuixTheme.colorScheme.primary
-                        else androidx.compose.ui.graphics.Color.Transparent,
+                        else Color.Transparent,
                     )
                     .clickable { onSelect(item) }
                     .padding(vertical = 8.dp),
@@ -83,6 +88,7 @@ fun <T> SegmentedChoiceRow(
                 Text(
                     text = label(item),
                     fontSize = 13.sp,
+                    maxLines = 1,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (isSelected) MiuixTheme.colorScheme.onPrimary
                     else MiuixTheme.colorScheme.onSurface,
@@ -92,20 +98,20 @@ fun <T> SegmentedChoiceRow(
     }
 }
 
-fun formatTimeShort(timestamp: Long): String {
-    if (timestamp <= 0L) return "暂无"
-    return java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date(timestamp))
+fun formatTimeShort(context: Context, timestamp: Long): String {
+    if (timestamp <= 0L) return context.getString(R.string.rotation_none)
+    return SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(timestamp))
 }
 
-fun formatCountdown(nextAt: Long): String {
-    if (nextAt <= 0L) return "未计划"
+fun formatCountdown(context: Context, nextAt: Long): String {
+    if (nextAt <= 0L) return context.getString(R.string.rotation_none)
     val diffSec = ((nextAt - System.currentTimeMillis()) / 1000L).coerceAtLeast(0L)
     val h = diffSec / 3600L
     val m = (diffSec % 3600L) / 60L
     val s = diffSec % 60L
     return when {
-        h > 0 -> "${h}小时${m}分"
-        m > 0 -> "${m}分${s}秒"
-        else -> "${s}秒"
+        h > 0 -> context.getString(R.string.countdown_hm, h, m)
+        m > 0 -> context.getString(R.string.countdown_ms, m, s)
+        else -> context.getString(R.string.countdown_s, s)
     }
 }

@@ -1,6 +1,7 @@
 package com.frameshift.wallpaper.ui
 
 import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,15 +33,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.frameshift.wallpaper.R
 import com.frameshift.wallpaper.engine.WallpaperRenderer
 import com.frameshift.wallpaper.model.BackdropStyle
 import com.frameshift.wallpaper.model.FitMode
 import com.frameshift.wallpaper.model.RotationTarget
 import com.frameshift.wallpaper.model.WallRecipe
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -51,7 +56,6 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import androidx.compose.foundation.layout.size
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.icon.symbol.Delete
@@ -72,6 +76,8 @@ fun EditorScreen(
     onExport: (WallRecipe) -> Unit,
     onDelete: (WallRecipe) -> Unit,
 ) {
+    BackHandler(onBack = onBack)
+
     var draft by remember(initialRecipe.id) { mutableStateOf(initialRecipe) }
     var showClockOverlay by remember { mutableStateOf(true) }
     var sourceThumb by remember(initialRecipe.id) { mutableStateOf<Bitmap?>(null) }
@@ -91,6 +97,8 @@ fun EditorScreen(
 
     LaunchedEffect(draft, sourceThumb) {
         val src = sourceThumb ?: return@LaunchedEffect
+        // Slight debounce keeps slider dragging smooth
+        delay(24)
         val rendered = withContext(Dispatchers.Default) {
             val outH = 720
             val outW = (outH * phoneAspect).roundToInt().coerceAtLeast(180)
@@ -102,13 +110,13 @@ fun EditorScreen(
     Scaffold(
         topBar = {
             SmallTopAppBar(
-                title = "适配预览",
+                title = stringResource(R.string.editor_title),
                 subtitle = draft.displayName,
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
-                            contentDescription = "返回",
+                            contentDescription = stringResource(R.string.action_back),
                             modifier = Modifier.size(24.dp),
                         )
                     }
@@ -117,7 +125,7 @@ fun EditorScreen(
                     IconButton(onClick = { onDelete(draft) }) {
                         Icon(
                             painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
-                            contentDescription = "删除",
+                            contentDescription = stringResource(R.string.action_delete),
                             modifier = Modifier.size(24.dp),
                         )
                     }
@@ -150,7 +158,7 @@ fun EditorScreen(
                         previewBitmap?.let { bmp ->
                             Image(
                                 bitmap = bmp,
-                                contentDescription = "preview",
+                                contentDescription = null,
                                 contentScale = ContentScale.FillBounds,
                                 modifier = Modifier.fillMaxSize(),
                             )
@@ -163,12 +171,12 @@ fun EditorScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 Text(
-                                    text = "12月20日 星期日",
+                                    text = stringResource(R.string.editor_clock_date),
                                     fontSize = 10.sp,
                                     color = Color.White.copy(alpha = 0.85f),
                                 )
                                 Text(
-                                    text = "21:40",
+                                    text = stringResource(R.string.editor_clock_time),
                                     fontSize = 40.sp,
                                     fontWeight = FontWeight.Light,
                                     color = Color.White.copy(alpha = 0.92f),
@@ -194,7 +202,7 @@ fun EditorScreen(
                 }
             }
 
-            item { SmallTitle("适配模式与背景") }
+            item { SmallTitle(stringResource(R.string.editor_section_layout)) }
             item {
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(
@@ -204,26 +212,26 @@ fun EditorScreen(
                         SegmentedChoiceRow(
                             items = FitMode.entries,
                             selected = draft.fitMode,
-                            label = { it.label },
+                            label = { stringResource(it.labelRes) },
                             onSelect = { draft = draft.copy(fitMode = it) },
                         )
                         SegmentedChoiceRow(
                             items = BackdropStyle.entries,
                             selected = draft.backdropStyle,
-                            label = { it.label },
+                            label = { stringResource(it.labelRes) },
                             onSelect = { draft = draft.copy(backdropStyle = it) },
                         )
 
                         if (draft.fitMode == FitMode.PAD) {
                             SliderRow(
-                                title = "内容缩放",
+                                title = stringResource(R.string.editor_scale),
                                 valueText = "${(draft.contentScale * 100).roundToInt()}%",
                                 value = draft.contentScale,
                                 valueRange = 0.60f..1.00f,
                                 onValueChange = { draft = draft.copy(contentScale = it) },
                             )
                             SliderRow(
-                                title = "垂直位置",
+                                title = stringResource(R.string.editor_offset_y),
                                 valueText = "${(draft.padOffsetY * 100).roundToInt()}",
                                 value = draft.padOffsetY,
                                 valueRange = -1f..1f,
@@ -231,14 +239,14 @@ fun EditorScreen(
                             )
                         } else {
                             SliderRow(
-                                title = "左右裁切偏移",
+                                title = stringResource(R.string.editor_crop_x),
                                 valueText = "${(draft.cropOffsetX * 100).roundToInt()}",
                                 value = draft.cropOffsetX,
                                 valueRange = -1f..1f,
                                 onValueChange = { draft = draft.copy(cropOffsetX = it) },
                             )
                             SliderRow(
-                                title = "上下裁切偏移",
+                                title = stringResource(R.string.editor_crop_y),
                                 valueText = "${(draft.cropOffsetY * 100).roundToInt()}",
                                 value = draft.cropOffsetY,
                                 valueRange = -1f..1f,
@@ -248,14 +256,14 @@ fun EditorScreen(
 
                         if (draft.backdropStyle == BackdropStyle.BLUR_SCRIM) {
                             SliderRow(
-                                title = "背景模糊度",
+                                title = stringResource(R.string.editor_blur),
                                 valueText = "${(draft.blurRadius * 100).roundToInt()}%",
                                 value = draft.blurRadius,
                                 valueRange = 0.1f..1f,
                                 onValueChange = { draft = draft.copy(blurRadius = it) },
                             )
                             SliderRow(
-                                title = "柔光蒙版浓度",
+                                title = stringResource(R.string.editor_scrim),
                                 valueText = "${(draft.scrimAlpha * 100).roundToInt()}%",
                                 value = draft.scrimAlpha,
                                 valueRange = 0.08f..0.72f,
@@ -264,7 +272,7 @@ fun EditorScreen(
                         }
 
                         SliderRow(
-                            title = "背景降饱和（越低越素雅）",
+                            title = stringResource(R.string.editor_desaturate),
                             valueText = "${(draft.desaturateAmount * 100).roundToInt()}%",
                             value = draft.desaturateAmount,
                             valueRange = 0f..0.80f,
@@ -280,26 +288,23 @@ fun EditorScreen(
                         SwitchPreference(
                             checked = draft.seamSoften,
                             onCheckedChange = { draft = draft.copy(seamSoften = it) },
-                            title = "接缝柔化",
-                            summary = "留边时加极轻阴影与细边框，避免硬贴纸感",
+                            title = stringResource(R.string.editor_seam_soften),
                         )
                         SwitchPreference(
                             checked = showClockOverlay,
                             onCheckedChange = { showClockOverlay = it },
-                            title = "显示锁屏时间参考",
-                            summary = "方便避开角色头部与视线",
+                            title = stringResource(R.string.editor_clock_overlay),
                         )
                         SwitchPreference(
                             checked = draft.enabled,
                             onCheckedChange = { draft = draft.copy(enabled = it) },
-                            title = "加入自动轮换队列",
-                            summary = "关闭后保留配置但轮换时跳过",
+                            title = stringResource(R.string.editor_in_rotation),
                         )
                     }
                 }
             }
 
-            item { SmallTitle("保存与应用") }
+            item { SmallTitle(stringResource(R.string.editor_section_apply)) }
             item {
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(
@@ -307,7 +312,7 @@ fun EditorScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         TextButton(
-                            text = if (saving) "正在渲染全尺寸成品…" else "保存并重新渲染全尺寸",
+                            text = stringResource(if (saving) R.string.editor_saving else R.string.editor_save),
                             enabled = !saving,
                             colors = ButtonDefaults.textButtonColorsPrimary(),
                             onClick = { onSave(draft) },
@@ -316,7 +321,7 @@ fun EditorScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             RotationTarget.entries.forEach { target ->
                                 TextButton(
-                                    text = "设${target.label.replace("+", "/")}",
+                                    text = stringResource(target.labelRes),
                                     enabled = !saving,
                                     onClick = { onApplyNow(draft, target) },
                                     modifier = Modifier.weight(1f),
@@ -324,7 +329,7 @@ fun EditorScreen(
                             }
                         }
                         TextButton(
-                            text = "导出单张到相册 Pictures/FrameShift",
+                            text = stringResource(R.string.editor_export),
                             enabled = !saving,
                             onClick = { onExport(draft) },
                             modifier = Modifier.fillMaxWidth(),

@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FrameShift</string>
+
+    <!-- Navigation -->
+    <string name="tab_library">图库</string>
+    <string name="tab_rotation">轮换</string>
+    <string name="tab_settings">设置</string>
+
+    <!-- Top bar -->
+    <string name="subtitle_resolution">%1$d×%2$d</string>
+    <string name="selected_count">已选 %1$d 项</string>
+    <string name="action_select_all">全选</string>
+    <string name="action_delete">删除</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_back">返回</string>
+
+    <!-- Library -->
+    <string name="library_count">已启用 %1$d / %2$d</string>
+    <string name="library_import">导入图片</string>
+    <string name="library_importing">处理中 %1$d / %2$d</string>
+    <string name="library_empty_title">暂无壁纸</string>
+    <string name="library_empty_hint">点击上方按钮导入</string>
+    <string name="badge_pad">留边</string>
+    <string name="badge_crop">裁切</string>
+    <string name="badge_current">当前</string>
+
+    <!-- Enums -->
+    <string name="fit_mode_crop">智能裁切</string>
+    <string name="fit_mode_pad">缩放留边</string>
+    <string name="policy_auto">自动</string>
+    <string name="policy_pad">留边</string>
+    <string name="policy_crop">裁切</string>
+    <string name="backdrop_gradient">双色渐变</string>
+    <string name="backdrop_solid">纯色</string>
+    <string name="backdrop_blur">柔焦蒙版</string>
+    <string name="target_both">桌面与锁屏</string>
+    <string name="target_lock">锁屏</string>
+    <string name="target_system">桌面</string>
+
+    <string name="interval_5m">5 min</string>
+    <string name="interval_15m">15 min</string>
+    <string name="interval_30m">30 min</string>
+    <string name="interval_1h">1 h</string>
+    <string name="interval_3h">3 h</string>
+    <string name="interval_1d">1 d</string>
+    <string name="interval_screen_off">熄屏</string>
+    <string name="interval_unlock">解锁</string>
+
+    <!-- Auto framing reasons -->
+    <string name="reason_policy_pad">默认留边</string>
+    <string name="reason_policy_crop">默认裁切</string>
+    <string name="reason_wide">宽图，建议留边</string>
+    <string name="reason_area_low">裁切仅剩 %1$d%% 面积</string>
+    <string name="reason_subject_low">裁切会切到主体</string>
+    <string name="reason_crop_ok">主体保留 %1$d%%</string>
+    <string name="reason_tag_onnx">U2Netp</string>
+    <string name="reason_tag_heuristic">启发式</string>
+
+    <!-- Editor -->
+    <string name="editor_title">适配预览</string>
+    <string name="editor_section_layout">构图与背景</string>
+    <string name="editor_section_apply">应用</string>
+    <string name="editor_scale">缩放</string>
+    <string name="editor_offset_y">垂直位置</string>
+    <string name="editor_crop_x">水平裁切</string>
+    <string name="editor_crop_y">垂直裁切</string>
+    <string name="editor_blur">模糊度</string>
+    <string name="editor_scrim">蒙版浓度</string>
+    <string name="editor_desaturate">背景降饱和</string>
+    <string name="editor_seam_soften">接缝柔化</string>
+    <string name="editor_clock_overlay">时间参考</string>
+    <string name="editor_in_rotation">参与轮换</string>
+    <string name="editor_save">保存</string>
+    <string name="editor_saving">渲染中</string>
+    <string name="editor_saved">已保存</string>
+    <string name="editor_apply_target">设为%1$s</string>
+    <string name="editor_applied">已设为%1$s</string>
+    <string name="editor_apply_failed">设置失败</string>
+    <string name="editor_export">导出到相册</string>
+    <string name="editor_exported">已导出至 %1$s</string>
+    <string name="editor_export_failed">导出失败</string>
+    <string name="editor_clock_date">12月20日 星期日</string>
+    <string name="editor_clock_time">21:40</string>
+
+    <!-- Rotation -->
+    <string name="rotation_section_status">状态</string>
+    <string name="rotation_section_rules">规则</string>
+    <string name="rotation_section_target">目标</string>
+    <string name="rotation_section_interval">频率</string>
+    <string name="rotation_section_system">后台保活</string>
+    <string name="rotation_on">运行中</string>
+    <string name="rotation_off">已暂停</string>
+    <string name="rotation_queue">队列 %1$d 张</string>
+    <string name="rotation_last">上次 %1$s</string>
+    <string name="rotation_next">下次 %1$s</string>
+    <string name="rotation_none">暂无</string>
+    <string name="rotation_prev">上一张</string>
+    <string name="rotation_next_btn">下一张</string>
+    <string name="rotation_enable">自动轮换</string>
+    <string name="rotation_shuffle">随机顺序</string>
+    <string name="rotation_exact_alarm">精确闹钟</string>
+    <string name="rotation_doze">无限制省电</string>
+    <string name="rotation_state_ok">已开启</string>
+    <string name="rotation_state_off">未开启</string>
+    <string name="rotation_request_doze">忽略电池优化</string>
+    <string name="countdown_hm">%1$d小时%2$d分</string>
+    <string name="countdown_ms">%1$d分%2$d秒</string>
+    <string name="countdown_s">%1$d秒</string>
+
+    <!-- Settings -->
+    <string name="settings_section_defaults">默认规则</string>
+    <string name="settings_section_batch">批量操作</string>
+    <string name="settings_section_logs">运行日志</string>
+    <string name="settings_fit_policy">构图策略</string>
+    <string name="settings_backdrop">背景风格</string>
+    <string name="settings_desaturate">背景降饱和</string>
+    <string name="settings_seam_soften">接缝柔化</string>
+    <string name="settings_onnx">主体识别模型</string>
+    <string name="settings_onnx_summary">U2Netp 显著性与取色遮罩</string>
+    <string name="settings_reprocess">重排全部</string>
+    <string name="settings_reprocessing">重排中 %1$d / %2$d</string>
+    <string name="settings_export_all">导出全部</string>
+    <string name="settings_exporting">导出中 %1$d / %2$d</string>
+    <string name="settings_clear_logs">清空</string>
+    <string name="settings_logs_empty">暂无记录</string>
+
+    <!-- Notification -->
+    <string name="notif_channel_name">壁纸轮换</string>
+    <string name="notif_title">FrameShift 运行中</string>
+    <string name="notif_text">监听屏幕事件</string>
+</resources>

@@ -1,0 +1,40 @@
+# FrameShift Agent Guide
+
+Lightweight personal Android wallpaper adapter and rotation app for Xiaomi HyperOS 4.0+ (Android 17 / SDK 37).
+
+## Environment & Build
+
+- **Project root**: `/home/vanitas/repo/FrameShift`
+- **Package / Application ID**: `com.frameshift.wallpaper`
+- **SDK**: `compileSdk = 37.2`, `minSdk = 37`, `targetSdk = 37`, `abiFilters = ["arm64-v8a"]`
+- **UI**: Local composite build `includeBuild("../miuix")` (`miuix-ui`, `miuix-preference`, `miuix-icons-symbol`)
+- **Gradle**: `9.9.4`, AGP `9.5.3`, Kotlin `2.5.0`, JVM toolchain `25` (bytecode target `21`)
+- **Build command**:
+  ```bash
+  ./gradlew :app:assembleDebug --offline
+  ```
+- **Install command** (requires awake/unlocked device on HyperOS USB install):
+  ```bash
+  adb install -r app/build/outputs/apk/debug/app-debug.apk
+  ```
+- **Device baseline verified**: Xiaomi 17 (`25113PN0EC`), `1220×2656`, density `520`, HyperOS `OS4.0.8.0.XPCCNXM`.
+
+## Architecture
+
+- `model/Models.kt`: Serializable `WallRecipe`, `AppSettings`, and enum types mapped to `@StringRes`.
+- `engine/OnnxSubjectDetector.kt`: Bundled `assets/models/u2netp.onnx` (4.4 MB, `noCompress += "onnx"`, `onnxruntime-android:1.32.0`). Runs 320×320 ImageNet-normalized saliency inference on IO thread only during import/reprocess (zero overhead during rotation). Gracefully falls back to heuristic saliency on failure.
+- `engine/ColorExtractor.kt`: Quantized hue-bin dominant color extraction over top/bottom/side edge strips. Accepts optional U2Netp mask to ignore foreground pixels, then mutes saturation for subtle, non-distracting backdrops.
+- `engine/SmartFramingEngine.kt`: Slides an exact phone-aspect window across the blended saliency map (U2Netp mask + edge gradient) to decide `SMART_CROP` vs `PAD` and optimal crop offset. Also defines `SubjectImportanceProvider` seam for optional future anime-face ONNX detectors.
+- `engine/WallpaperRenderer.kt`: EXIF-aware decoder + full-resolution renderer (`VERTICAL_GRADIENT`, `SOLID`, `BLUR_SCRIM` via fast stack blur + vignette + optional seam softening). Outputs exact `WindowManager.maximumWindowMetrics.bounds` JPEG (`quality=96`).
+- `engine/ImageStore.kt`: Copies originals read-only into `filesDir/originals/`, runs optional ONNX analysis, renders finished wallpapers to `filesDir/rendered/`.
+- `data/WallRepository.kt`: Atomic JSON persistence (`library.json`, `settings.json`) and debug-only file/memory event logs (`BuildConfig.DEBUG`).
+- `rotation/RotationEngine.kt`: Direct `WallpaperManager.setBitmap(..., null, false, flag)` supporting `BOTH`, `LOCK`, and `SYSTEM`. Uses `AlarmManager.setExactAndAllowWhileIdle` (when allowed) + periodic `JobScheduler` fallback + `BootReceiver` + optional `ScreenEventService` (`specialUse`) for `SCREEN_OFF` / `UNLOCK`.
+
+## Conventions & Guardrails
+
+- **Icons**: All Compose UI icons must use `MiuixIcons.Symbol.*` via `rememberSymbolPainter` (`MiuixIcons.Symbol.Ok` for checkmarks, never `AuthenticityCheck`). Notification `smallIcon` uses `R.drawable.ic_stat_frameshift`. Launcher icon uses `mipmap-anydpi` + `drawable-nodpi` (`50%` inset on `#F7F8FC`).
+- **Release signing**: Local `keystore/release.jks` + `keystore.properties` (both gitignored) with `enableV3Signing = true`. Build with `./gradlew :app:assembleRelease --offline` (ARM64-only).
+- **i18n & Copy**: All user-facing strings live in `res/values/strings.xml` (English) and `res/values-zh-rCN/strings.xml` (Simplified Chinese). Keep copy concise; avoid middle dot `·` and redundant parenthetical explanations.
+- **Navigation**: `FloatingNavigationBar` for top-level tabs; `BackHandler` required for secondary views (`EditorScreen`) and Library multi-select mode.
+- **Debug logs**: Logging and the Settings log viewer must remain gated behind `BuildConfig.DEBUG`.
+- **HyperOS 4.0 findings**: Unlike Xiaomi Carousel (`CropWallpaperTask` caps custom wallpapers at `HEIGHT=1920`, observed as `mCropHint=881x1918`), `WallpaperManager.setBitmap` preserves full `1220×2656` and supports independent `FLAG_LOCK` changes even while screen-off and locked.

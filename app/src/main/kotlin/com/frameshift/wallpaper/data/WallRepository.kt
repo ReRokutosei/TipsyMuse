@@ -2,6 +2,7 @@ package com.frameshift.wallpaper.data
 
 import android.content.Context
 import android.util.Log
+import com.frameshift.wallpaper.BuildConfig
 import com.frameshift.wallpaper.model.AppSettings
 import com.frameshift.wallpaper.model.WallRecipe
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,13 +28,13 @@ class WallRepository private constructor(private val appContext: Context) {
     private val settingsFile = File(appContext.filesDir, "settings.json")
     private val logFile = File(appContext.filesDir, "events.log")
 
-    private val _walls = MutableStateFlow<List<WallRecipe>>(loadWalls())
+    private val _walls = MutableStateFlow(loadWalls())
     val walls: StateFlow<List<WallRecipe>> = _walls.asStateFlow()
 
     private val _settings = MutableStateFlow(loadSettings())
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
 
-    private val _logs = MutableStateFlow<List<String>>(loadLogs())
+    private val _logs = MutableStateFlow(loadLogs())
     val logs: StateFlow<List<String>> = _logs.asStateFlow()
 
     private fun loadWalls(): List<WallRecipe> = synchronized(ioLock) {
@@ -51,7 +52,7 @@ class WallRepository private constructor(private val appContext: Context) {
     }
 
     private fun loadLogs(): List<String> = synchronized(ioLock) {
-        if (!logFile.exists()) return emptyList()
+        if (!BuildConfig.DEBUG || !logFile.exists()) return emptyList()
         runCatching { logFile.readLines().takeLast(120) }.getOrElse { emptyList() }
     }
 
@@ -79,17 +80,20 @@ class WallRepository private constructor(private val appContext: Context) {
         }
     }
 
-    fun deleteWall(id: String) {
+    fun deleteWall(id: String) = deleteWalls(setOf(id))
+
+    fun deleteWalls(ids: Set<String>) {
+        if (ids.isEmpty()) return
         synchronized(ioLock) {
-            val removed = _walls.value.firstOrNull { it.id == id }
-            val next = _walls.value.filterNot { it.id == id }
+            val removed = _walls.value.filter { it.id in ids }
+            val next = _walls.value.filterNot { it.id in ids }
             writeAtomic(libraryFile, json.encodeToString(next))
             _walls.value = next
-            removed?.let {
-                runCatching { File(it.originalPath).delete() }
-                runCatching { File(it.renderedPath).delete() }
+            removed.forEach {
+                File(it.originalPath).delete()
+                File(it.renderedPath).delete()
             }
-            if (_settings.value.lastWallId == id) {
+            if (_settings.value.lastWallId in ids) {
                 updateSettingsLocked(_settings.value.copy(lastWallId = null))
             }
         }
@@ -109,17 +113,21 @@ class WallRepository private constructor(private val appContext: Context) {
     }
 
     fun log(message: String) {
+        if (!BuildConfig.DEBUG) return
         val line = "${logFormatter.format(Date())} | $message"
         Log.i("FrameShift", message)
         synchronized(ioLock) {
-            runCatching { logFile.appendText("$line\n") }
+            try {
+                logFile.appendText("$line\n")
+            } catch (_: Throwable) {
+            }
             _logs.value = (_logs.value + line).takeLast(120)
         }
     }
 
     fun clearLogs() {
         synchronized(ioLock) {
-            runCatching { logFile.delete() }
+            logFile.delete()
             _logs.value = emptyList()
         }
     }
