@@ -1,0 +1,137 @@
+package com.frameshift.wallpaper.data
+
+import android.content.Context
+import android.util.Log
+import com.frameshift.wallpaper.model.AppSettings
+import com.frameshift.wallpaper.model.WallRecipe
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class WallRepository private constructor(private val appContext: Context) {
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+        prettyPrint = false
+    }
+    private val ioLock = Any()
+    private val logFormatter = SimpleDateFormat("MM-dd HH:mm:ss", Locale.US)
+
+    private val libraryFile = File(appContext.filesDir, "library.json")
+    private val settingsFile = File(appContext.filesDir, "settings.json")
+    private val logFile = File(appContext.filesDir, "events.log")
+
+    private val _walls = MutableStateFlow<List<WallRecipe>>(loadWalls())
+    val walls: StateFlow<List<WallRecipe>> = _walls.asStateFlow()
+
+    private val _settings = MutableStateFlow(loadSettings())
+    val settings: StateFlow<AppSettings> = _settings.asStateFlow()
+
+    private val _logs = MutableStateFlow<List<String>>(loadLogs())
+    val logs: StateFlow<List<String>> = _logs.asStateFlow()
+
+    private fun loadWalls(): List<WallRecipe> = synchronized(ioLock) {
+        if (!libraryFile.exists()) return emptyList()
+        runCatching {
+            json.decodeFromString<List<WallRecipe>>(libraryFile.readText())
+        }.getOrElse { emptyList() }
+    }
+
+    private fun loadSettings(): AppSettings = synchronized(ioLock) {
+        if (!settingsFile.exists()) return AppSettings()
+        runCatching {
+            json.decodeFromString<AppSettings>(settingsFile.readText())
+        }.getOrElse { AppSettings() }
+    }
+
+    private fun loadLogs(): List<String> = synchronized(ioLock) {
+        if (!logFile.exists()) return emptyList()
+        runCatching { logFile.readLines().takeLast(120) }.getOrElse { emptyList() }
+    }
+
+    private fun writeAtomic(file: File, content: String) {
+        file.parentFile?.mkdirs()
+        val tmp = File(file.parentFile, "${file.name}.tmp")
+        tmp.writeText(content)
+        if (file.exists()) file.delete()
+        tmp.renameTo(file)
+    }
+
+    fun addWall(recipe: WallRecipe) {
+        synchronized(ioLock) {
+            val next = listOf(recipe) + _walls.value.filterNot { it.id == recipe.id }
+            writeAtomic(libraryFile, json.encodeToString(next))
+            _walls.value = next
+        }
+    }
+
+    fun updateWall(recipe: WallRecipe) {
+        synchronized(ioLock) {
+            val next = _walls.value.map { if (it.id == recipe.id) recipe else it }
+            writeAtomic(libraryFile, json.encodeToString(next))
+            _walls.value = next
+        }
+    }
+
+    fun deleteWall(id: String) {
+        synchronized(ioLock) {
+            val removed = _walls.value.firstOrNull { it.id == id }
+            val next = _walls.value.filterNot { it.id == id }
+            writeAtomic(libraryFile, json.encodeToString(next))
+            _walls.value = next
+            removed?.let {
+                runCatching { File(it.originalPath).delete() }
+                runCatching { File(it.renderedPath).delete() }
+            }
+            if (_settings.value.lastWallId == id) {
+                updateSettingsLocked(_settings.value.copy(lastWallId = null))
+            }
+        }
+    }
+
+    fun updateSettings(transform: (AppSettings) -> AppSettings): AppSettings {
+        return synchronized(ioLock) {
+            val next = transform(_settings.value)
+            updateSettingsLocked(next)
+            next
+        }
+    }
+
+    private fun updateSettingsLocked(next: AppSettings) {
+        writeAtomic(settingsFile, json.encodeToString(next))
+        _settings.value = next
+    }
+
+    fun log(message: String) {
+        val line = "${logFormatter.format(Date())} | $message"
+        Log.i("FrameShift", message)
+        synchronized(ioLock) {
+            runCatching { logFile.appendText("$line\n") }
+            _logs.value = (_logs.value + line).takeLast(120)
+        }
+    }
+
+    fun clearLogs() {
+        synchronized(ioLock) {
+            runCatching { logFile.delete() }
+            _logs.value = emptyList()
+        }
+    }
+
+    companion object {
+        @Volatile
+        private var instance: WallRepository? = null
+
+        fun get(context: Context): WallRepository {
+            return instance ?: synchronized(this) {
+                instance ?: WallRepository(context.applicationContext).also { instance = it }
+            }
+        }
+    }
+}
