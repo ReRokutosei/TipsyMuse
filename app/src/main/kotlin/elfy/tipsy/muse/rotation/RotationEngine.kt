@@ -82,15 +82,20 @@ object RotationEngine {
         }
         val settings = repo.settings.value
         if (settings.target == RotationTarget.BOTH && settings.separateTargets) {
+            val systemLast = settings.lastSystemWallId ?: settings.lastWallId
+            val lockLast = settings.lastLockWallId ?: settings.lastWallId
             val nextSystem = pickWall(
                 pool = enabled,
-                lastId = settings.lastSystemWallId ?: settings.lastWallId,
+                lastId = systemLast,
                 shuffle = settings.shuffle,
                 forward = forward,
             )
+            // When sequential split mode starts from identical pointers, advance lock by one
+            // extra step so home and lock immediately stay out of phase.
+            val shouldOffsetLock = !settings.shuffle && enabled.size > 1 && systemLast == lockLast
             val nextLock = pickWall(
                 pool = enabled,
-                lastId = settings.lastLockWallId ?: settings.lastWallId,
+                lastId = if (shouldOffsetLock) nextSystem.id else lockLast,
                 shuffle = settings.shuffle,
                 forward = forward,
             )

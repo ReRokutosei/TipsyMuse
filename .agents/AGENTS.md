@@ -7,7 +7,7 @@ Lightweight personal Android wallpaper adapter and rotation app for Xiaomi Hyper
 - **Project root**: `/home/vanitas/repo/TipsyMuse`
 - **Package / Application ID**: `elfy.tipsy.muse`
 - **SDK**: `compileSdk = 37.2`, `minSdk = 37`, `targetSdk = 37`, `abiFilters = ["arm64-v8a"]`
-- **UI**: Local composite build `includeBuild("../miuix")` (`miuix-ui`, `miuix-preference`, `miuix-glass`, `miuix-icons-symbol`); fixed grayscale Monochrome palette (`applyMonochromeColors`, aligned with MarchOfTime) following system dark mode (no UI toggle)
+- **UI**: Local composite build `includeBuild("../miuix")` (`miuix-ui`, `miuix-preference`, `miuix-glass`, `miuix-icons-symbol`); fixed grayscale Monochrome palette (`applyMonochromeColors`, aligned with MarchOfTime) following system dark mode (no UI toggle), liquid glass bars/sheets (`GlassTopAppBar`, `GlassNavigationBar`, `GlassFloatingToolbar`, `GlassBottomSheet`), full-capsule buttons (`PillCornerRadius`), and harmonized 4-tier typography (`tipsyMuseTextStyles`: 19 / 15 / 13 / 11 sp)
 - **Media picker core**: Vendored module `:t8rin:embedded-picker-core` (`t8rin/embedded-picker-core/`, Apache-2.0, derived from ImageToolbox/Chimera; zero M3/AppCompat/Coil)
 - **Gradle**: `9.9.4`, AGP `9.5.3`, Kotlin `2.5.0`, JVM toolchain `25` (bytecode target `21`)
 - **Build command**:
@@ -29,7 +29,7 @@ Lightweight personal Android wallpaper adapter and rotation app for Xiaomi Hyper
 - `engine/WallpaperRenderer.kt`: EXIF-aware decoder + full-resolution renderer (`VERTICAL_GRADIENT`, `SOLID`, `BLUR_SCRIM` via fast stack blur + vignette + optional seam softening). Outputs exact `WindowManager.maximumWindowMetrics.bounds` JPEG (`quality=96`).
 - `engine/ImageStore.kt`: Copies originals read-only into `filesDir/originals/`, runs optional ONNX analysis, renders finished wallpapers to `filesDir/rendered/`.
 - `data/WallRepository.kt`: Atomic JSON persistence (`library.json`, `settings.json`) and debug-only file/memory event logs (`BuildConfig.DEBUG`).
-- `rotation/RotationEngine.kt`: Direct `WallpaperManager.setBitmap(..., null, false, flag)` supporting `BOTH`, `LOCK`, and `SYSTEM`. Uses `AlarmManager.setExactAndAllowWhileIdle` (when allowed) + periodic `JobScheduler` fallback + `BootReceiver` + optional `ScreenEventService` (`specialUse`) for `SCREEN_OFF` / `UNLOCK`.
+- `rotation/RotationEngine.kt`: Direct `WallpaperManager.setBitmap(..., null, false, flag)` supporting `BOTH`, `LOCK`, and `SYSTEM`, plus optional `separateTargets` independent home/lock draws (`lastSystemWallId` / `lastLockWallId`, 150ms apply guard, 1-step initial phase offset when sequential pointers start equal). Uses `AlarmManager.setExactAndAllowWhileIdle` (when allowed) + periodic `JobScheduler` fallback + `BootReceiver` + optional `ScreenEventService` (`specialUse`) for `SCREEN_OFF` / `UNLOCK`.
 
 ## Conventions & Guardrails
 
@@ -37,6 +37,6 @@ Lightweight personal Android wallpaper adapter and rotation app for Xiaomi Hyper
 - **Release signing**: Local `keystore/release.jks` + `keystore.properties` (both gitignored) with `enableV3Signing = true`. Build with `./gradlew :app:assembleRelease --offline` (ARM64-only).
 - **i18n & Copy**: All user-facing strings live in `res/values/strings.xml` (English) and `res/values-zh-rCN/strings.xml` (Simplified Chinese). Keep copy concise; avoid middle dot `·` and redundant parenthetical explanations.
 - **Navigation**: `GlassNavigationBar` and `GlassTopAppBar` (`miuix-glass` + `layerBackdrop`) for top-level tabs; `BackHandler` required for secondary views (`EditorScreen`) and Library multi-select mode.
-- **Pickers**: Switchable in Settings (`PickerMode.SYSTEM` default via Android Photo Picker; `PickerMode.EMBEDDED` optional `miuix` UI over `:embedded-picker-core` with zero-dependency `MediaThumbLoader`).
+- **Library & Pickers**: Supports waterfall (3-column) and horizontal carousel deck layouts (preserving carousel position across Editor navigation). Pickers switch in Settings (`PickerMode.SYSTEM` default via Android Photo Picker; `PickerMode.EMBEDDED` optional `miuix` UI over `:embedded-picker-core` with zero-dependency `MediaThumbLoader`).
 - **Debug logs**: Logging and the Settings log viewer must remain gated behind `BuildConfig.DEBUG`.
 - **HyperOS 4.0 findings**: Unlike Xiaomi Carousel (`CropWallpaperTask` caps custom wallpapers at `HEIGHT=1920`, observed as `mCropHint=881x1918`), `WallpaperManager.setBitmap` preserves full `1220×2656` and supports independent `FLAG_LOCK` changes even while screen-off and locked.
