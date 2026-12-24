@@ -358,6 +358,7 @@ fun EmbeddedMediaPickerScreen(
                 Spacer(Modifier.height(14.dp))
                 TextButton(
                     text = stringResource(R.string.picker_grant),
+                    cornerRadius = PillCornerRadius,
                     colors = ButtonDefaults.textButtonColorsPrimary(),
                     onClick = { permissionLauncher.launch(MediaAccessPermissions.permissionsForRequest()) }
                 )
@@ -408,6 +409,7 @@ fun EmbeddedMediaPickerScreen(
                         )
                         TextButton(
                             text = stringResource(R.string.picker_add_more),
+                            cornerRadius = PillCornerRadius,
                             textStyle = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Medium),
                             onClick = { permissionLauncher.launch(MediaAccessPermissions.permissionsForRequest()) }
                         )
@@ -456,6 +458,7 @@ fun EmbeddedMediaPickerScreen(
                                 Spacer(Modifier.height(12.dp))
                                 TextButton(
                                     text = stringResource(R.string.picker_retry),
+                                    cornerRadius = PillCornerRadius,
                                     colors = ButtonDefaults.textButtonColorsPrimary(),
                                     onClick = { refreshTick++ }
                                 )
@@ -533,7 +536,7 @@ fun EmbeddedMediaPickerScreen(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(CircleShape)
                                 .background(MiuixTheme.colorScheme.primary)
                                 .clickable {
                                     onConfirm(selectedMedia.map { it.uri.toUri() })

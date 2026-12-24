@@ -154,6 +154,7 @@ fun SettingsScreen(
                     TextButton(
                         text = busyText ?: stringResource(R.string.settings_reprocess),
                         enabled = busyText == null,
+                        cornerRadius = PillCornerRadius,
                         onClick = onReprocessAll,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -171,6 +172,7 @@ fun SettingsScreen(
                     ) {
                         TextButton(
                             text = stringResource(R.string.settings_clear_logs),
+                            cornerRadius = PillCornerRadius,
                             onClick = onClearLogs,
                             modifier = Modifier.fillMaxWidth(),
                         )

@@ -21,9 +21,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -137,7 +139,9 @@ private fun TipsyMuseRoot() {
     val screen = remember { WallpaperRenderer.targetScreenSize(context) }
     val phoneAspect = remember(screen) { screen.x.toFloat() / screen.y.toFloat() }
 
-    var activeTab by remember { mutableStateOf(MainTab.LIBRARY) }
+    var activeTab by rememberSaveable { mutableStateOf(MainTab.LIBRARY) }
+    var carouselWallId by rememberSaveable { mutableStateOf<String?>(null) }
+    var carouselPage by rememberSaveable { mutableIntStateOf(0) }
     var editingWallId by remember { mutableStateOf<String?>(null) }
     var showEmbeddedPicker by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(emptySet<String>()) }
@@ -406,6 +410,12 @@ private fun TipsyMuseRoot() {
                     phoneAspect = phoneAspect,
                     importingText = importingText,
                     topPadding = padding,
+                    initialCarouselWallId = carouselWallId,
+                    initialCarouselPage = carouselPage,
+                    onCarouselPositionChanged = { wallId, page ->
+                        carouselWallId = wallId
+                        carouselPage = page
+                    },
                     onScrolledChanged = { isLibraryScrolled = it },
                     onImportClick = {
                         if (settings.pickerMode == PickerMode.EMBEDDED) {
@@ -415,6 +425,11 @@ private fun TipsyMuseRoot() {
                         }
                     },
                     onOpenEditor = { wall ->
+                        val idx = walls.indexOfFirst { it.id == wall.id }
+                        if (idx >= 0) {
+                            carouselWallId = wall.id
+                            carouselPage = idx
+                        }
                         editorStatus = null
                         editingWallId = wall.id
                     },

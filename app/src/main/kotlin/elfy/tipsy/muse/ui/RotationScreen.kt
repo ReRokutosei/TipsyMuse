@@ -150,12 +150,14 @@ fun RotationScreen(
                         TextButton(
                             text = stringResource(R.string.rotation_prev),
                             enabled = enabledCount > 0,
+                            cornerRadius = PillCornerRadius,
                             onClick = { onRotateNow(false) },
                             modifier = Modifier.weight(1f),
                         )
                         TextButton(
                             text = stringResource(R.string.rotation_next_btn),
                             enabled = enabledCount > 0,
+                            cornerRadius = PillCornerRadius,
                             colors = ButtonDefaults.textButtonColorsPrimary(),
                             onClick = { onRotateNow(true) },
                             modifier = Modifier.weight(1f),
@@ -302,6 +304,7 @@ fun RotationScreen(
                             TextButton(
                                 text = stringResource(R.string.rotation_request_exact_alarm),
                                 enabled = !exactAlarm,
+                                cornerRadius = PillCornerRadius,
                                 textStyle = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
                                 insideMargin = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                                 onClick = {
@@ -319,6 +322,7 @@ fun RotationScreen(
                             TextButton(
                                 text = stringResource(R.string.rotation_request_doze),
                                 enabled = !ignoreDoze,
+                                cornerRadius = PillCornerRadius,
                                 textStyle = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
                                 insideMargin = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                                 onClick = {

@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -148,6 +148,9 @@ private fun opaqueCompositeOver(fg: Color, bg: Color): Color {
     return Color(r, g, b, 1f)
 }
 
+/** Full-capsule corner radius used for pill buttons across the app. */
+val PillCornerRadius = 999.dp
+
 /**
  * Harmonized 4-tier typographic scale (19 / 15 / 13 / 11 sp) tuned for elevated
  * system font scales and heavy font weights.
@@ -228,7 +231,7 @@ fun <T> SegmentedChoiceRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(CircleShape)
             .background(MiuixTheme.colorScheme.surfaceContainerHigh)
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -238,7 +241,7 @@ fun <T> SegmentedChoiceRow(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(9.dp))
+                    .clip(CircleShape)
                     .background(
                         if (isSelected) MiuixTheme.colorScheme.primary
                         else Color.Transparent,

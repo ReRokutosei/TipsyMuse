@@ -38,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -77,6 +78,9 @@ fun LibraryScreen(
     phoneAspect: Float,
     importingText: String?,
     topPadding: PaddingValues,
+    initialCarouselWallId: String? = null,
+    initialCarouselPage: Int = 0,
+    onCarouselPositionChanged: (String?, Int) -> Unit = { _, _ -> },
     onScrolledChanged: (Boolean) -> Unit = {},
     onImportClick: () -> Unit,
     onOpenEditor: (WallRecipe) -> Unit,
@@ -160,6 +164,9 @@ fun LibraryScreen(
                     phoneAspect = phoneAspect,
                     importingText = importingText,
                     topPadding = topPadding,
+                    initialWallId = initialCarouselWallId,
+                    initialPage = initialCarouselPage,
+                    onPositionChanged = onCarouselPositionChanged,
                     onImportClick = onImportClick,
                     onOpenEditor = onOpenEditor,
                     onToggleSelect = onToggleSelect,
@@ -198,6 +205,7 @@ private fun LibraryHeaderCard(
             TextButton(
                 text = stringResource(R.string.library_import),
                 enabled = importingText == null,
+                cornerRadius = PillCornerRadius,
                 colors = ButtonDefaults.textButtonColorsPrimary(),
                 onClick = onImportClick,
             )
@@ -404,13 +412,30 @@ private fun CarouselLibraryDeck(
     phoneAspect: Float,
     importingText: String?,
     topPadding: PaddingValues,
+    initialWallId: String?,
+    initialPage: Int,
+    onPositionChanged: (String?, Int) -> Unit,
     onImportClick: () -> Unit,
     onOpenEditor: (WallRecipe) -> Unit,
     onToggleSelect: (String) -> Unit,
     onStartSelect: (String) -> Unit,
     onToggleEnabled: (WallRecipe) -> Unit,
 ) {
-    val pagerState = rememberPagerState(pageCount = { walls.size })
+    val resolvedInitialPage = remember {
+        val byId = if (initialWallId != null) walls.indexOfFirst { it.id == initialWallId } else -1
+        val raw = if (byId >= 0) byId else initialPage
+        raw.coerceIn(0, (walls.size - 1).coerceAtLeast(0))
+    }
+    val pagerState = rememberPagerState(
+        initialPage = resolvedInitialPage,
+        pageCount = { walls.size },
+    )
+    LaunchedEffect(pagerState, walls) {
+        snapshotFlow { pagerState.settledPage }.collect { page ->
+            val clamped = page.coerceIn(0, (walls.size - 1).coerceAtLeast(0))
+            onPositionChanged(walls.getOrNull(clamped)?.id, clamped)
+        }
+    }
     val activeWall = walls.getOrNull(pagerState.currentPage.coerceIn(0, walls.lastIndex))
 
     Column(

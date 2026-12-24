@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -330,6 +331,7 @@ fun EditorScreen(
                         TextButton(
                             text = stringResource(if (saving) R.string.editor_saving else R.string.editor_save),
                             enabled = !saving,
+                            cornerRadius = PillCornerRadius,
                             colors = ButtonDefaults.textButtonColorsPrimary(),
                             onClick = { onSave(draft) },
                             modifier = Modifier.fillMaxWidth(),
@@ -337,7 +339,7 @@ fun EditorScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(CircleShape)
                                 .background(MiuixTheme.colorScheme.surfaceContainerHigh)
                                 .padding(3.dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -346,7 +348,7 @@ fun EditorScreen(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(9.dp))
+                                        .clip(CircleShape)
                                         .background(
                                             if (saving) Color.Transparent
                                             else MiuixTheme.colorScheme.surfaceContainerHighest,
