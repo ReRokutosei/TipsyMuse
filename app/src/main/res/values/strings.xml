@@ -24,6 +24,11 @@
     <string name="badge_pad">Pad</string>
     <string name="badge_crop">Crop</string>
     <string name="badge_current">Active</string>
+    <string name="library_layout_waterfall">Waterfall</string>
+    <string name="library_layout_carousel">Carousel</string>
+    <string name="library_layout_switch">Switch layout</string>
+    <string name="library_enabled">In rotation</string>
+    <string name="library_paused">Paused</string>
 
     <!-- Embedded picker -->
     <string name="settings_picker_mode">Photo picker</string>

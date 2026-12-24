@@ -39,6 +39,7 @@ import elfy.tipsy.muse.engine.WallpaperRenderer
 import elfy.tipsy.muse.rotation.RotationEngine
 import elfy.tipsy.muse.rotation.RotationScheduler
 import android.net.Uri
+import elfy.tipsy.muse.model.LibraryLayoutMode
 import elfy.tipsy.muse.model.PickerMode
 import elfy.tipsy.muse.ui.EditorScreen
 import elfy.tipsy.muse.ui.EmbeddedMediaPickerScreen
@@ -58,9 +59,11 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AppSettings
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.GridView
 import top.yukonga.miuix.kmp.icon.symbol.Image
 import top.yukonga.miuix.kmp.icon.symbol.LockScreen
 import top.yukonga.miuix.kmp.icon.symbol.SelectAll
+import top.yukonga.miuix.kmp.icon.symbol.Slideshow
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
@@ -278,6 +281,32 @@ private fun TipsyMuseRoot() {
                             MainTab.SETTINGS -> R.string.tab_settings
                         },
                     ),
+                    actions = {
+                        if (activeTab == MainTab.LIBRARY) {
+                            val nextMode = if (settings.libraryLayoutMode == LibraryLayoutMode.WATERFALL) {
+                                LibraryLayoutMode.CAROUSEL
+                            } else {
+                                LibraryLayoutMode.WATERFALL
+                            }
+                            IconButton(
+                                onClick = {
+                                    repo.updateSettings { it.copy(libraryLayoutMode = nextMode) }
+                                },
+                            ) {
+                                Icon(
+                                    painter = rememberSymbolPainter(
+                                        if (settings.libraryLayoutMode == LibraryLayoutMode.WATERFALL) {
+                                            MiuixIcons.Symbol.Slideshow
+                                        } else {
+                                            MiuixIcons.Symbol.GridView
+                                        },
+                                    ),
+                                    contentDescription = stringResource(R.string.library_layout_switch),
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        }
+                    },
                 )
             }
         },
@@ -335,6 +364,7 @@ private fun TipsyMuseRoot() {
                 MainTab.LIBRARY -> LibraryScreen(
                     walls = walls,
                     lastWallId = settings.lastWallId,
+                    layoutMode = settings.libraryLayoutMode,
                     selectedIds = selectedIds,
                     selectionMode = selectionMode,
                     phoneAspect = phoneAspect,

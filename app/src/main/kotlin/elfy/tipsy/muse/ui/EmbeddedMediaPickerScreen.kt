@@ -195,13 +195,17 @@ fun EmbeddedMediaPickerScreen(
 
     LaunchedEffect(accessLevel.isGranted, refreshTick) {
         if (!accessLevel.isGranted) return@LaunchedEffect
-        runCatching {
+        try {
             retriever.getAlbums().collect { loaded ->
                 albums = loaded
                 if (selectedAlbumId != Album.ALL_ID && loaded.none { it.id == selectedAlbumId }) {
                     selectedAlbumId = Album.ALL_ID
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Keep existing album chips visible on transient query errors.
         }
     }
 
@@ -518,10 +522,10 @@ fun EmbeddedMediaPickerScreen(
                 // Bottom-left search trigger / expanded text field
                 AnimatedContent(
                     targetState = isSearching,
+                    contentAlignment = Alignment.BottomStart,
                     transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(150)) },
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .fillMaxWidth()
                         .navigationBarsPadding()
                         .imePadding()
                         .padding(horizontal = 16.dp, vertical = 16.dp)

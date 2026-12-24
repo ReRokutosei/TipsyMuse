@@ -24,6 +24,11 @@
     <string name="badge_pad">留边</string>
     <string name="badge_crop">裁切</string>
     <string name="badge_current">当前</string>
+    <string name="library_layout_waterfall">瀑布流</string>
+    <string name="library_layout_carousel">走马灯</string>
+    <string name="library_layout_switch">切换视图</string>
+    <string name="library_enabled">参与轮换</string>
+    <string name="library_paused">已暂停</string>
 
     <!-- Embedded picker -->
     <string name="settings_picker_mode">照片选择器</string>

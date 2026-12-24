@@ -12,6 +12,12 @@ enum class PickerMode(@StringRes val labelRes: Int) {
 }
 
 @Serializable
+enum class LibraryLayoutMode(@StringRes val labelRes: Int) {
+    WATERFALL(R.string.library_layout_waterfall),
+    CAROUSEL(R.string.library_layout_carousel),
+}
+
+@Serializable
 enum class FitMode(@StringRes val labelRes: Int) {
     SMART_CROP(R.string.fit_mode_crop),
     PAD(R.string.fit_mode_pad),
@@ -97,4 +103,5 @@ data class AppSettings(
     val defaultSeamSoften: Boolean = true,
     val useOnnxSubjectDetection: Boolean = true,
     val pickerMode: PickerMode = PickerMode.SYSTEM,
+    val libraryLayoutMode: LibraryLayoutMode = LibraryLayoutMode.WATERFALL,
 )

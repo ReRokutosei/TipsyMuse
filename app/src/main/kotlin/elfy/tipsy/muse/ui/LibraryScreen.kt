@@ -1,5 +1,10 @@
 package elfy.tipsy.muse.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -11,15 +16,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -28,13 +37,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
+import androidx.compose.ui.zIndex
 import elfy.tipsy.muse.R
 import elfy.tipsy.muse.model.FitMode
+import elfy.tipsy.muse.model.LibraryLayoutMode
 import elfy.tipsy.muse.model.WallRecipe
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -45,9 +59,328 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import kotlin.math.abs
 
 @Composable
 fun LibraryScreen(
+    walls: List<WallRecipe>,
+    lastWallId: String?,
+    layoutMode: LibraryLayoutMode,
+    selectedIds: Set<String>,
+    selectionMode: Boolean,
+    phoneAspect: Float,
+    importingText: String?,
+    topPadding: PaddingValues,
+    onImportClick: () -> Unit,
+    onOpenEditor: (WallRecipe) -> Unit,
+    onToggleSelect: (String) -> Unit,
+    onStartSelect: (String) -> Unit,
+    onToggleEnabled: (WallRecipe) -> Unit,
+) {
+    if (walls.isEmpty()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp)
+                .padding(
+                    top = topPadding.calculateTopPadding() + 8.dp,
+                    bottom = topPadding.calculateBottomPadding() + 92.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (!selectionMode) {
+                LibraryHeaderCard(
+                    walls = walls,
+                    importingText = importingText,
+                    onImportClick = onImportClick,
+                )
+            }
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 36.dp, horizontal = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.library_empty_title),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        text = stringResource(R.string.library_empty_hint),
+                        fontSize = 12.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+            }
+        }
+        return
+    }
+
+    AnimatedContent(
+        targetState = layoutMode,
+        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
+        label = "LibraryLayoutTransition",
+    ) { mode ->
+        when (mode) {
+            LibraryLayoutMode.WATERFALL -> {
+                WaterfallLibraryGrid(
+                    walls = walls,
+                    lastWallId = lastWallId,
+                    selectedIds = selectedIds,
+                    selectionMode = selectionMode,
+                    importingText = importingText,
+                    topPadding = topPadding,
+                    onImportClick = onImportClick,
+                    onOpenEditor = onOpenEditor,
+                    onToggleSelect = onToggleSelect,
+                    onStartSelect = onStartSelect,
+                    onToggleEnabled = onToggleEnabled,
+                )
+            }
+
+            LibraryLayoutMode.CAROUSEL -> {
+                CarouselLibraryDeck(
+                    walls = walls,
+                    lastWallId = lastWallId,
+                    selectedIds = selectedIds,
+                    selectionMode = selectionMode,
+                    phoneAspect = phoneAspect,
+                    importingText = importingText,
+                    topPadding = topPadding,
+                    onImportClick = onImportClick,
+                    onOpenEditor = onOpenEditor,
+                    onToggleSelect = onToggleSelect,
+                    onStartSelect = onStartSelect,
+                    onToggleEnabled = onToggleEnabled,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryHeaderCard(
+    walls: List<WallRecipe>,
+    importingText: String?,
+    onImportClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = importingText ?: stringResource(
+                    R.string.library_count,
+                    walls.count { it.enabled },
+                    walls.size,
+                ),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+            )
+            TextButton(
+                text = stringResource(R.string.library_import),
+                enabled = importingText == null,
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+                onClick = onImportClick,
+            )
+        }
+    }
+}
+
+@Composable
+private fun WaterfallLibraryGrid(
+    walls: List<WallRecipe>,
+    lastWallId: String?,
+    selectedIds: Set<String>,
+    selectionMode: Boolean,
+    importingText: String?,
+    topPadding: PaddingValues,
+    onImportClick: () -> Unit,
+    onOpenEditor: (WallRecipe) -> Unit,
+    onToggleSelect: (String) -> Unit,
+    onStartSelect: (String) -> Unit,
+    onToggleEnabled: (WallRecipe) -> Unit,
+) {
+    LazyVerticalStaggeredGrid(
+        columns = StaggeredGridCells.Fixed(3),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 10.dp),
+        contentPadding = PaddingValues(
+            top = topPadding.calculateTopPadding() + 8.dp,
+            bottom = topPadding.calculateBottomPadding() + 92.dp,
+        ),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalItemSpacing = 8.dp,
+    ) {
+        if (!selectionMode) {
+            item(span = StaggeredGridItemSpan.FullLine, key = "header") {
+                LibraryHeaderCard(
+                    walls = walls,
+                    importingText = importingText,
+                    onImportClick = onImportClick,
+                )
+            }
+        }
+
+        items(walls, key = { it.id }) { wall ->
+            val isSelected = wall.id in selectedIds
+            WaterfallWallTile(
+                wall = wall,
+                isCurrent = wall.id == lastWallId,
+                selectionMode = selectionMode,
+                isSelected = isSelected,
+                onClick = {
+                    if (selectionMode) onToggleSelect(wall.id) else onOpenEditor(wall)
+                },
+                onLongClick = { onStartSelect(wall.id) },
+                onToggleEnabled = { onToggleEnabled(wall) },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun WaterfallWallTile(
+    wall: WallRecipe,
+    isCurrent: Boolean,
+    selectionMode: Boolean,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onToggleEnabled: () -> Unit,
+) {
+    // Use original image aspect ratio for an authentic staggered waterfall look.
+    val aspect = if (wall.srcWidth > 0 && wall.srcHeight > 0) {
+        (wall.srcWidth.toFloat() / wall.srcHeight.toFloat()).coerceIn(0.48f, 1.8f)
+    } else {
+        0.75f
+    }
+    val thumb = rememberFileBitmap(wall.originalPath, version = 0, maxEdge = 460)
+    val shape = RoundedCornerShape(12.dp)
+    val borderMod = if (isSelected) {
+        Modifier.border(2.5.dp, MiuixTheme.colorScheme.primary, shape)
+    } else {
+        Modifier
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(aspect)
+            .clip(shape)
+            .then(borderMod)
+            .background(Color(wall.solidColorArgb))
+            .alpha(if (wall.enabled || selectionMode) 1f else 0.45f)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
+    ) {
+        if (thumb != null) {
+            Image(
+                bitmap = thumb,
+                contentDescription = wall.displayName,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
+        // Compact fit-mode badge
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(5.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(Color.Black.copy(alpha = 0.48f))
+                .padding(horizontal = 5.dp, vertical = 2.dp),
+        ) {
+            Text(
+                text = stringResource(
+                    if (wall.fitMode == FitMode.PAD) R.string.badge_pad else R.string.badge_crop,
+                ),
+                fontSize = 9.sp,
+                color = Color.White,
+            )
+        }
+
+        // Top-right selection circle or quick enable dot
+        if (selectionMode) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(5.dp)
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (isSelected) MiuixTheme.colorScheme.primary
+                        else Color.Black.copy(alpha = 0.40f),
+                    )
+                    .border(1.5.dp, Color.White, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (isSelected) {
+                    Icon(
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(12.dp),
+                    )
+                }
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(4.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.42f))
+                    .clickable { onToggleEnabled() }
+                    .padding(5.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (wall.enabled) Color(0xFF34C759)
+                            else Color.White.copy(alpha = 0.45f),
+                        ),
+                )
+            }
+        }
+
+        if (isCurrent && !selectionMode) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(5.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.90f))
+                    .padding(horizontal = 5.dp, vertical = 1.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.badge_current),
+                    fontSize = 9.sp,
+                    color = MiuixTheme.colorScheme.onPrimary,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CarouselLibraryDeck(
     walls: List<WallRecipe>,
     lastWallId: String?,
     selectedIds: Set<String>,
@@ -61,230 +394,221 @@ fun LibraryScreen(
     onStartSelect: (String) -> Unit,
     onToggleEnabled: (WallRecipe) -> Unit,
 ) {
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
+    val pagerState = rememberPagerState(pageCount = { walls.size })
+    val activeWall = walls.getOrNull(pagerState.currentPage.coerceIn(0, walls.lastIndex))
+
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 12.dp),
-        contentPadding = PaddingValues(
-            top = topPadding.calculateTopPadding() + 8.dp,
-            bottom = topPadding.calculateBottomPadding() + 92.dp,
-        ),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(
+                top = topPadding.calculateTopPadding() + 8.dp,
+                bottom = topPadding.calculateBottomPadding() + 92.dp,
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (!selectionMode) {
-            item(span = { GridItemSpan(2) }) {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = importingText ?: stringResource(
-                                R.string.library_count,
-                                walls.count { it.enabled },
-                                walls.size,
-                            ),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        TextButton(
-                            text = stringResource(R.string.library_import),
-                            enabled = importingText == null,
-                            colors = ButtonDefaults.textButtonColorsPrimary(),
-                            onClick = onImportClick,
-                        )
-                    }
-                }
-            }
+            LibraryHeaderCard(
+                walls = walls,
+                importingText = importingText,
+                onImportClick = onImportClick,
+                modifier = Modifier.padding(horizontal = 12.dp),
+            )
         }
 
-        if (walls.isEmpty()) {
-            item(span = { GridItemSpan(2) }) {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 36.dp, horizontal = 20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.library_empty_title),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Text(
-                            text = stringResource(R.string.library_empty_hint),
-                            fontSize = 12.sp,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
-                }
-            }
-        } else {
-            items(walls, key = { it.id }) { wall ->
-                val isSelected = wall.id in selectedIds
-                WallGridTile(
-                    wall = wall,
-                    isCurrent = wall.id == lastWallId,
-                    selectionMode = selectionMode,
-                    isSelected = isSelected,
-                    phoneAspect = phoneAspect,
-                    onClick = {
-                        if (selectionMode) onToggleSelect(wall.id) else onOpenEditor(wall)
-                    },
-                    onLongClick = { onStartSelect(wall.id) },
-                    onToggleEnabled = { onToggleEnabled(wall) },
-                )
-            }
-        }
-    }
-}
+        Spacer(modifier = Modifier.weight(0.4f))
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun WallGridTile(
-    wall: WallRecipe,
-    isCurrent: Boolean,
-    selectionMode: Boolean,
-    isSelected: Boolean,
-    phoneAspect: Float,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    onToggleEnabled: () -> Unit,
-) {
-    val thumb = rememberFileBitmap(wall.renderedPath, wall.renderVersion, maxEdge = 540)
-    val borderMod = if (isSelected) {
-        Modifier.border(2.5.dp, MiuixTheme.colorScheme.primary, RoundedCornerShape(16.dp))
-    } else {
-        Modifier
-    }
+        // Horizontal stacked card deck with depth scaling, tilt & z-index overlap.
+        HorizontalPager(
+            state = pagerState,
+            contentPadding = PaddingValues(horizontal = 76.dp),
+            pageSpacing = (-28).dp,
+            beyondViewportPageCount = 2,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(6.5f),
+        ) { page ->
+            val wall = walls[page]
+            val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+            val absOffset = abs(pageOffset).coerceIn(0f, 2f)
+            val scale = lerp(0.76f, 1f, 1f - absOffset.coerceIn(0f, 1f))
+            val alpha = lerp(0.48f, 1f, 1f - absOffset.coerceIn(0f, 1f))
+            val rotation = (-pageOffset * 5f).coerceIn(-9f, 9f)
+            val isSelected = wall.id in selectedIds
+            val isCurrent = wall.id == lastWallId
 
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(borderMod)
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick,
-            ),
-    ) {
-        Column {
+            val thumb = rememberFileBitmap(wall.renderedPath, wall.renderVersion, maxEdge = 900)
+            val shape = RoundedCornerShape(22.dp)
+
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(phoneAspect)
-                    .background(Color(wall.solidColorArgb))
-                    .alpha(if (wall.enabled || selectionMode) 1f else 0.45f),
+                    .fillMaxSize()
+                    .zIndex(2f - absOffset)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        this.alpha = alpha
+                        rotationZ = rotation
+                    },
+                contentAlignment = Alignment.Center,
             ) {
-                if (thumb != null) {
-                    Image(
-                        bitmap = thumb,
-                        contentDescription = wall.displayName,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-
                 Box(
                     modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(8.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color.Black.copy(alpha = 0.48f))
-                        .padding(horizontal = 7.dp, vertical = 3.dp),
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (wall.fitMode == FitMode.PAD) R.string.badge_pad else R.string.badge_crop,
+                        .aspectRatio(phoneAspect)
+                        .clip(shape)
+                        .then(
+                            if (isSelected) {
+                                Modifier.border(3.dp, MiuixTheme.colorScheme.primary, shape)
+                            } else {
+                                Modifier.border(
+                                    1.dp,
+                                    Color.White.copy(alpha = 0.14f),
+                                    shape,
+                                )
+                            },
+                        )
+                        .background(Color(wall.solidColorArgb))
+                        .combinedClickable(
+                            onClick = {
+                                if (selectionMode) onToggleSelect(wall.id) else onOpenEditor(wall)
+                            },
+                            onLongClick = { onStartSelect(wall.id) },
                         ),
-                        fontSize = 11.sp,
-                        color = Color.White,
-                    )
-                }
+                ) {
+                    if (thumb != null) {
+                        Image(
+                            bitmap = thumb,
+                            contentDescription = wall.displayName,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .alpha(if (wall.enabled || selectionMode) 1f else 0.45f),
+                        )
+                    }
 
-                if (selectionMode) {
                     Box(
                         modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(8.dp)
-                            .size(22.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (isSelected) MiuixTheme.colorScheme.primary
-                                else Color.Black.copy(alpha = 0.40f),
-                            )
-                            .border(1.5.dp, Color.White, CircleShape),
-                        contentAlignment = Alignment.Center,
+                            .align(Alignment.TopStart)
+                            .padding(10.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color.Black.copy(alpha = 0.48f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
                     ) {
-                        if (isSelected) {
-                            Icon(
-                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
-                                contentDescription = null,
-                                tint = MiuixTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(14.dp),
+                        Text(
+                            text = stringResource(
+                                if (wall.fitMode == FitMode.PAD) R.string.badge_pad else R.string.badge_crop,
+                            ),
+                            fontSize = 11.sp,
+                            color = Color.White,
+                        )
+                    }
+
+                    if (selectionMode) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(10.dp)
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isSelected) MiuixTheme.colorScheme.primary
+                                    else Color.Black.copy(alpha = 0.40f),
+                                )
+                                .border(1.5.dp, Color.White, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (isSelected) {
+                                Icon(
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
+                                    contentDescription = null,
+                                    tint = MiuixTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    if (isCurrent && !selectionMode) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(10.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.90f))
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.badge_current),
+                                fontSize = 10.sp,
+                                color = MiuixTheme.colorScheme.onPrimary,
                             )
                         }
                     }
-                } else {
-                    Box(
+                }
+            }
+        }
+
+        if (activeWall != null) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text(
+                            text = activeWall.displayName,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "${activeWall.srcWidth}×${activeWall.srcHeight}  ${pagerState.currentPage + 1}/${walls.size}",
+                            fontSize = 11.sp,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(6.dp)
                             .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.45f))
-                            .clickable { onToggleEnabled() }
-                            .padding(6.dp),
+                            .background(
+                                if (activeWall.enabled) Color(0xFF34C759).copy(alpha = 0.16f)
+                                else MiuixTheme.colorScheme.surfaceContainerHigh,
+                            )
+                            .clickable { onToggleEnabled(activeWall) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(10.dp)
+                                .size(8.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (wall.enabled) Color(0xFF34C759)
-                                    else Color.White.copy(alpha = 0.45f),
+                                    if (activeWall.enabled) Color(0xFF34C759)
+                                    else MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.5f),
                                 ),
                         )
-                    }
-                }
-
-                if (isCurrent && !selectionMode) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(8.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.90f))
-                            .padding(horizontal = 7.dp, vertical = 2.dp),
-                    ) {
                         Text(
-                            text = stringResource(R.string.badge_current),
-                            fontSize = 10.sp,
-                            color = MiuixTheme.colorScheme.onPrimary,
+                            text = stringResource(
+                                if (activeWall.enabled) R.string.library_enabled else R.string.library_paused,
+                            ),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
                         )
                     }
                 }
             }
-
-            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                Text(
-                    text = wall.displayName,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    fontWeight = FontWeight.Medium,
-                )
-                Text(
-                    text = "${wall.srcWidth}×${wall.srcHeight}",
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-            }
         }
+
+        Spacer(modifier = Modifier.weight(0.4f))
     }
 }
