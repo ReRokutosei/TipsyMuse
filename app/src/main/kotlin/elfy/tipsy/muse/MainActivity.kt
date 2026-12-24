@@ -1,4 +1,4 @@
-package com.frameshift.wallpaper
+package elfy.tipsy.muse
 
 import android.Manifest
 import android.os.Bundle
@@ -33,15 +33,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.frameshift.wallpaper.data.WallRepository
-import com.frameshift.wallpaper.engine.ImageStore
-import com.frameshift.wallpaper.engine.WallpaperRenderer
-import com.frameshift.wallpaper.rotation.RotationEngine
-import com.frameshift.wallpaper.rotation.RotationScheduler
-import com.frameshift.wallpaper.ui.EditorScreen
-import com.frameshift.wallpaper.ui.LibraryScreen
-import com.frameshift.wallpaper.ui.RotationScreen
-import com.frameshift.wallpaper.ui.SettingsScreen
+import elfy.tipsy.muse.data.WallRepository
+import elfy.tipsy.muse.engine.ImageStore
+import elfy.tipsy.muse.engine.WallpaperRenderer
+import elfy.tipsy.muse.rotation.RotationEngine
+import elfy.tipsy.muse.rotation.RotationScheduler
+import android.net.Uri
+import elfy.tipsy.muse.model.PickerMode
+import elfy.tipsy.muse.ui.EditorScreen
+import elfy.tipsy.muse.ui.EmbeddedMediaPickerScreen
+import elfy.tipsy.muse.ui.LibraryScreen
+import elfy.tipsy.muse.ui.RotationScreen
+import elfy.tipsy.muse.ui.SettingsScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -83,14 +86,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             val controller = remember { ThemeController(ColorSchemeMode.System) }
             MiuixTheme(controller = controller) {
-                FrameShiftRoot()
+                TipsyMuseRoot()
             }
         }
     }
 }
 
 @Composable
-private fun FrameShiftRoot() {
+private fun TipsyMuseRoot() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val repo = remember { WallRepository.get(context) }
@@ -102,6 +105,7 @@ private fun FrameShiftRoot() {
 
     var activeTab by remember { mutableStateOf(MainTab.LIBRARY) }
     var editingWallId by remember { mutableStateOf<String?>(null) }
+    var showEmbeddedPicker by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(emptySet<String>()) }
     var selectionMode by remember { mutableStateOf(false) }
     var importingText by remember { mutableStateOf<String?>(null) }
@@ -109,26 +113,41 @@ private fun FrameShiftRoot() {
     var editorSaving by remember { mutableStateOf(false) }
     var editorStatus by remember { mutableStateOf<String?>(null) }
 
-    val picker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 50),
-    ) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        scope.launch {
-            val currentSettings = repo.settings.value
-            uris.forEachIndexed { idx, uri ->
-                importingText = context.getString(R.string.library_importing, idx + 1, uris.size)
-                withContext(Dispatchers.IO) {
-                    runCatching {
-                        val recipe = ImageStore.importAndAnalyze(context, uri, currentSettings)
-                        repo.addWall(recipe)
-                        repo.log("Imported ${recipe.displayName} mode=${recipe.fitMode.name} onnx=${recipe.usedOnnxMask}")
-                    }.onFailure { e ->
-                        repo.log("Import failed: ${e.javaClass.simpleName}: ${e.message}")
+    val importUris: (List<Uri>) -> Unit = { uris ->
+        if (uris.isNotEmpty()) {
+            scope.launch {
+                val currentSettings = repo.settings.value
+                uris.forEachIndexed { idx, uri ->
+                    importingText = context.getString(R.string.library_importing, idx + 1, uris.size)
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            val recipe = ImageStore.importAndAnalyze(context, uri, currentSettings)
+                            repo.addWall(recipe)
+                            repo.log("Imported ${recipe.displayName} mode=${recipe.fitMode.name} onnx=${recipe.usedOnnxMask}")
+                        }.onFailure { e ->
+                            repo.log("Import failed: ${e.javaClass.simpleName}: ${e.message}")
+                        }
                     }
                 }
+                importingText = null
             }
-            importingText = null
         }
+    }
+
+    val picker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 50),
+    ) { uris -> importUris(uris) }
+
+    if (showEmbeddedPicker) {
+        EmbeddedMediaPickerScreen(
+            maxSelection = 50,
+            onConfirm = { uris ->
+                showEmbeddedPicker = false
+                importUris(uris)
+            },
+            onDismiss = { showEmbeddedPicker = false }
+        )
+        return
     }
 
     val editingWall = walls.firstOrNull { it.id == editingWallId }
@@ -181,20 +200,6 @@ private fun FrameShiftRoot() {
                     } else {
                         context.getString(R.string.editor_apply_failed)
                     }
-                }
-            },
-            onExport = { recipe ->
-                scope.launch {
-                    editorSaving = true
-                    val msg = withContext(Dispatchers.IO) {
-                        runCatching {
-                            val name = WallpaperRenderer.exportToGallery(context, recipe)
-                            context.getString(R.string.editor_exported, "Pictures/FrameShift/$name")
-                        }.getOrElse { context.getString(R.string.editor_export_failed) }
-                    }
-                    editorSaving = false
-                    editorStatus = msg
-                    repo.log(msg)
                 }
             },
             onDelete = { recipe ->
@@ -336,7 +341,11 @@ private fun FrameShiftRoot() {
                     importingText = importingText,
                     topPadding = padding,
                     onImportClick = {
-                        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        if (settings.pickerMode == PickerMode.EMBEDDED) {
+                            showEmbeddedPicker = true
+                        } else {
+                            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }
                     },
                     onOpenEditor = { wall ->
                         editorStatus = null
@@ -427,21 +436,6 @@ private fun FrameShiftRoot() {
                             }
                             busyText = null
                             repo.log("Reprocessed ${snapshot.size} items")
-                        }
-                    },
-                    onExportAll = {
-                        scope.launch {
-                            val snapshot = repo.walls.value
-                            var okCount = 0
-                            snapshot.forEachIndexed { idx, wall ->
-                                busyText = context.getString(R.string.settings_exporting, idx + 1, snapshot.size)
-                                val ok = withContext(Dispatchers.IO) {
-                                    runCatching { WallpaperRenderer.exportToGallery(context, wall) }.isSuccess
-                                }
-                                if (ok) okCount++
-                            }
-                            busyText = null
-                            repo.log("Exported $okCount / ${snapshot.size}")
                         }
                     },
                     onClearLogs = { repo.clearLogs() },

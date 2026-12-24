@@ -14,7 +14,7 @@ val keystoreProps = Properties().apply {
 }
 
 android {
-    namespace = "com.frameshift.wallpaper"
+    namespace = "elfy.tipsy.muse"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -22,7 +22,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.frameshift.wallpaper"
+        applicationId = "elfy.tipsy.muse"
         minSdk = 37
         targetSdk = 37
         versionCode = 3
@@ -88,6 +88,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.onnxruntime.android)
+
+    implementation(project(":embedded-picker-core"))
 
     implementation(libs.miuix.ui)
     implementation(libs.miuix.preference)

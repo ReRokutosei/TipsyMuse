@@ -1,4 +1,4 @@
-package com.frameshift.wallpaper.engine
+package elfy.tipsy.muse.engine
 
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment

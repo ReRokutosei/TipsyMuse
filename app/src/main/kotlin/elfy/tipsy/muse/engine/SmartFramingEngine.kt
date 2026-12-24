@@ -1,11 +1,11 @@
-package com.frameshift.wallpaper.engine
+package elfy.tipsy.muse.engine
 
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
-import com.frameshift.wallpaper.R
-import com.frameshift.wallpaper.model.FitMode
-import com.frameshift.wallpaper.model.ImportFitPolicy
+import elfy.tipsy.muse.R
+import elfy.tipsy.muse.model.FitMode
+import elfy.tipsy.muse.model.ImportFitPolicy
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">FrameShift</string>
+    <string name="app_name">微醺缪斯</string>
 
     <!-- Navigation -->
     <string name="tab_library">图库</string>
@@ -24,6 +24,28 @@
     <string name="badge_pad">留边</string>
     <string name="badge_crop">裁切</string>
     <string name="badge_current">当前</string>
+
+    <!-- Embedded picker -->
+    <string name="settings_picker_mode">照片选择器</string>
+    <string name="picker_mode_system">系统</string>
+    <string name="picker_mode_embedded">内置</string>
+    <string name="picker_title">选择多种媒体</string>
+    <string name="picker_pick">选取</string>
+    <string name="picker_all">所有</string>
+    <string name="picker_search">搜索文件名</string>
+    <string name="picker_empty">未找到图片</string>
+    <string name="picker_search_empty">未找到搜索结果</string>
+    <string name="picker_retry">重试</string>
+    <string name="picker_clear">清除选择</string>
+    <string name="picker_no_permission">需要授予照片访问权限</string>
+    <string name="picker_grant">授予权限</string>
+    <string name="picker_partial_banner">已选择部分照片</string>
+    <string name="picker_add_more">添加更多</string>
+    <string name="picker_expand_albums">展开相册</string>
+    <string name="picker_collapse_albums">收起相册</string>
+    <string name="picker_today">今日</string>
+    <string name="picker_yesterday">昨天</string>
+    <string name="picker_max_reached">最多选择 %1$d 项</string>
 
     <!-- Enums -->
     <string name="fit_mode_crop">智能裁切</string>
@@ -77,9 +99,6 @@
     <string name="editor_apply_target">设为%1$s</string>
     <string name="editor_applied">已设为%1$s</string>
     <string name="editor_apply_failed">设置失败</string>
-    <string name="editor_export">导出到相册</string>
-    <string name="editor_exported">已导出至 %1$s</string>
-    <string name="editor_export_failed">导出失败</string>
     <string name="editor_clock_date">12月20日 星期日</string>
     <string name="editor_clock_time">21:40</string>
 
@@ -120,13 +139,11 @@
     <string name="settings_onnx_summary">U2Netp 显著性与取色遮罩</string>
     <string name="settings_reprocess">重排全部</string>
     <string name="settings_reprocessing">重排中 %1$d / %2$d</string>
-    <string name="settings_export_all">导出全部</string>
-    <string name="settings_exporting">导出中 %1$d / %2$d</string>
     <string name="settings_clear_logs">清空</string>
     <string name="settings_logs_empty">暂无记录</string>
 
     <!-- Notification -->
     <string name="notif_channel_name">壁纸轮换</string>
-    <string name="notif_title">FrameShift 运行中</string>
+    <string name="notif_title">微醺缪斯 运行中</string>
     <string name="notif_text">监听屏幕事件</string>
 </resources>

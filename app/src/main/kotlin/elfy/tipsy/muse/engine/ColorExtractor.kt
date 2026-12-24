@@ -1,4 +1,4 @@
-package com.frameshift.wallpaper.engine
+package elfy.tipsy.muse.engine
 
 import android.graphics.Bitmap
 import android.graphics.Color

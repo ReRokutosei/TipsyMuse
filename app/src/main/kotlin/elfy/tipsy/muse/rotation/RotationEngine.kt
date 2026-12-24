@@ -1,4 +1,4 @@
-package com.frameshift.wallpaper.rotation
+package elfy.tipsy.muse.rotation
 
 import android.app.AlarmManager
 import android.app.Notification
@@ -20,12 +20,12 @@ import android.content.pm.ServiceInfo
 import android.graphics.BitmapFactory
 import android.os.IBinder
 import android.os.PowerManager
-import com.frameshift.wallpaper.R
-import com.frameshift.wallpaper.data.WallRepository
-import com.frameshift.wallpaper.engine.WallpaperRenderer
-import com.frameshift.wallpaper.model.RotationInterval
-import com.frameshift.wallpaper.model.RotationTarget
-import com.frameshift.wallpaper.model.WallRecipe
+import elfy.tipsy.muse.R
+import elfy.tipsy.muse.data.WallRepository
+import elfy.tipsy.muse.engine.WallpaperRenderer
+import elfy.tipsy.muse.model.RotationInterval
+import elfy.tipsy.muse.model.RotationTarget
+import elfy.tipsy.muse.model.WallRecipe
 import java.io.File
 import java.util.concurrent.Executors
 import kotlin.random.Random
@@ -100,7 +100,7 @@ object RotationEngine {
 object RotationScheduler {
     private const val ALARM_REQ_CODE = 4101
     private const val JOB_ID = 4201
-    const val ACTION_ALARM_ROTATE = "com.frameshift.wallpaper.ACTION_ALARM_ROTATE"
+    const val ACTION_ALARM_ROTATE = "elfy.tipsy.muse.ACTION_ALARM_ROTATE"
 
     fun sync(context: Context) {
         val appCtx = context.applicationContext
@@ -185,7 +185,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val appCtx = context.applicationContext
         val pending = goAsync()
         val pm = appCtx.getSystemService(PowerManager::class.java)
-        val wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "FrameShift:Alarm").apply {
+        val wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TipsyMuse:Alarm").apply {
             acquire(20_000L)
         }
         rotationExecutor.execute {
@@ -280,7 +280,7 @@ class ScreenEventService : Service() {
 
     private fun startNotification() {
         val nm = getSystemService(NotificationManager::class.java)
-        val chId = "frameshift_events"
+        val chId = "tipsymuse_events"
         nm.createNotificationChannel(
             NotificationChannel(
                 chId,
@@ -289,7 +289,7 @@ class ScreenEventService : Service() {
             ),
         )
         val notification = Notification.Builder(this, chId)
-            .setSmallIcon(R.drawable.ic_stat_frameshift)
+            .setSmallIcon(R.drawable.ic_stat_tipsymuse)
             .setContentTitle(getString(R.string.notif_title))
             .setContentText(getString(R.string.notif_text))
             .setOngoing(true)

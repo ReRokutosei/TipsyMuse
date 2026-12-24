@@ -1,9 +1,9 @@
-package com.frameshift.wallpaper
+package elfy.tipsy.muse
 
 import android.app.Application
-import com.frameshift.wallpaper.rotation.RotationScheduler
+import elfy.tipsy.muse.rotation.RotationScheduler
 
-class FrameShiftApp : Application() {
+class TipsyMuseApp : Application() {
     override fun onCreate() {
         super.onCreate()
         RotationScheduler.sync(this)

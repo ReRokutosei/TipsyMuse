@@ -1,9 +1,15 @@
-package com.frameshift.wallpaper.model
+package elfy.tipsy.muse.model
 
 import android.app.WallpaperManager
 import androidx.annotation.StringRes
-import com.frameshift.wallpaper.R
+import elfy.tipsy.muse.R
 import kotlinx.serialization.Serializable
+
+@Serializable
+enum class PickerMode(@StringRes val labelRes: Int) {
+    SYSTEM(R.string.picker_mode_system),
+    EMBEDDED(R.string.picker_mode_embedded),
+}
 
 @Serializable
 enum class FitMode(@StringRes val labelRes: Int) {
@@ -90,4 +96,5 @@ data class AppSettings(
     val defaultDesaturate: Float = 0.25f,
     val defaultSeamSoften: Boolean = true,
     val useOnnxSubjectDetection: Boolean = true,
+    val pickerMode: PickerMode = PickerMode.SYSTEM,
 )

@@ -1,4 +1,4 @@
-package com.frameshift.wallpaper.ui
+package elfy.tipsy.muse.ui
 
 import android.content.Context
 import android.graphics.BitmapFactory
@@ -25,7 +25,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.frameshift.wallpaper.R
+import elfy.tipsy.muse.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Text

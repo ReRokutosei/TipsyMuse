@@ -1,4 +1,4 @@
-package com.frameshift.wallpaper.ui
+package elfy.tipsy.muse.ui
 
 import android.app.AlarmManager
 import android.content.Intent
@@ -21,11 +21,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.frameshift.wallpaper.R
-import com.frameshift.wallpaper.model.AppSettings
-import com.frameshift.wallpaper.model.RotationInterval
-import com.frameshift.wallpaper.model.RotationTarget
-import com.frameshift.wallpaper.model.WallRecipe
+import elfy.tipsy.muse.R
+import elfy.tipsy.muse.model.AppSettings
+import elfy.tipsy.muse.model.RotationInterval
+import elfy.tipsy.muse.model.RotationTarget
+import elfy.tipsy.muse.model.WallRecipe
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle

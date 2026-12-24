@@ -1,11 +1,11 @@
-package com.frameshift.wallpaper.engine
+package elfy.tipsy.muse.engine
 
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
-import com.frameshift.wallpaper.model.AppSettings
-import com.frameshift.wallpaper.model.WallRecipe
+import elfy.tipsy.muse.model.AppSettings
+import elfy.tipsy.muse.model.WallRecipe
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID

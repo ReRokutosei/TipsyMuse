@@ -1,4 +1,4 @@
-package com.frameshift.wallpaper.ui
+package elfy.tipsy.muse.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -17,12 +17,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.frameshift.wallpaper.BuildConfig
-import com.frameshift.wallpaper.R
-import com.frameshift.wallpaper.model.AppSettings
-import com.frameshift.wallpaper.model.BackdropStyle
-import com.frameshift.wallpaper.model.ImportFitPolicy
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import elfy.tipsy.muse.BuildConfig
+import elfy.tipsy.muse.R
+import elfy.tipsy.muse.model.AppSettings
+import elfy.tipsy.muse.model.BackdropStyle
+import elfy.tipsy.muse.model.ImportFitPolicy
+import elfy.tipsy.muse.model.PickerMode
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SmallTitle
@@ -40,7 +40,6 @@ fun SettingsScreen(
     topPadding: PaddingValues,
     onUpdateDefaults: ((AppSettings) -> AppSettings) -> Unit,
     onReprocessAll: () -> Unit,
-    onExportAll: () -> Unit,
     onClearLogs: () -> Unit,
 ) {
     LazyColumn(
@@ -60,6 +59,13 @@ fun SettingsScreen(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    Text(stringResource(R.string.settings_picker_mode), fontSize = 13.sp)
+                    SegmentedChoiceRow(
+                        items = PickerMode.entries,
+                        selected = settings.pickerMode,
+                        label = { stringResource(it.labelRes) },
+                        onSelect = { mode -> onUpdateDefaults { it.copy(pickerMode = mode) } },
+                    )
                     Text(stringResource(R.string.settings_fit_policy), fontSize = 13.sp)
                     SegmentedChoiceRow(
                         items = ImportFitPolicy.entries,
@@ -122,13 +128,6 @@ fun SettingsScreen(
                         text = busyText ?: stringResource(R.string.settings_reprocess),
                         enabled = busyText == null,
                         onClick = onReprocessAll,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    TextButton(
-                        text = stringResource(R.string.settings_export_all),
-                        enabled = busyText == null,
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
-                        onClick = onExportAll,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }

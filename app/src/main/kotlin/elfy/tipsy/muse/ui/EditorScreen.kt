@@ -1,4 +1,4 @@
-package com.frameshift.wallpaper.ui
+package elfy.tipsy.muse.ui
 
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
@@ -37,12 +37,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.frameshift.wallpaper.R
-import com.frameshift.wallpaper.engine.WallpaperRenderer
-import com.frameshift.wallpaper.model.BackdropStyle
-import com.frameshift.wallpaper.model.FitMode
-import com.frameshift.wallpaper.model.RotationTarget
-import com.frameshift.wallpaper.model.WallRecipe
+import elfy.tipsy.muse.R
+import elfy.tipsy.muse.engine.WallpaperRenderer
+import elfy.tipsy.muse.model.BackdropStyle
+import elfy.tipsy.muse.model.FitMode
+import elfy.tipsy.muse.model.RotationTarget
+import elfy.tipsy.muse.model.WallRecipe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -73,7 +73,6 @@ fun EditorScreen(
     onBack: () -> Unit,
     onSave: (WallRecipe) -> Unit,
     onApplyNow: (WallRecipe, RotationTarget) -> Unit,
-    onExport: (WallRecipe) -> Unit,
     onDelete: (WallRecipe) -> Unit,
 ) {
     BackHandler(onBack = onBack)
@@ -328,12 +327,6 @@ fun EditorScreen(
                                 )
                             }
                         }
-                        TextButton(
-                            text = stringResource(R.string.editor_export),
-                            enabled = !saving,
-                            onClick = { onExport(draft) },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
                     }
                 }
             }

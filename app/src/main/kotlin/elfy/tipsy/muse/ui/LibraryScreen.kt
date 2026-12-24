@@ -1,4 +1,4 @@
-package com.frameshift.wallpaper.ui
+package elfy.tipsy.muse.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -33,9 +33,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.frameshift.wallpaper.R
-import com.frameshift.wallpaper.model.FitMode
-import com.frameshift.wallpaper.model.WallRecipe
+import elfy.tipsy.muse.R
+import elfy.tipsy.muse.model.FitMode
+import elfy.tipsy.muse.model.WallRecipe
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon

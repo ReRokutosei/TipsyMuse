@@ -1,10 +1,10 @@
-package com.frameshift.wallpaper.data
+package elfy.tipsy.muse.data
 
 import android.content.Context
 import android.util.Log
-import com.frameshift.wallpaper.BuildConfig
-import com.frameshift.wallpaper.model.AppSettings
-import com.frameshift.wallpaper.model.WallRecipe
+import elfy.tipsy.muse.BuildConfig
+import elfy.tipsy.muse.model.AppSettings
+import elfy.tipsy.muse.model.WallRecipe
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -115,7 +115,7 @@ class WallRepository private constructor(private val appContext: Context) {
     fun log(message: String) {
         if (!BuildConfig.DEBUG) return
         val line = "${logFormatter.format(Date())} | $message"
-        Log.i("FrameShift", message)
+        Log.i("TipsyMuse", message)
         synchronized(ioLock) {
             try {
                 logFile.appendText("$line\n")

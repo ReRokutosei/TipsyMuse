@@ -1,6 +1,5 @@
-package com.frameshift.wallpaper.engine
+package elfy.tipsy.muse.engine
 
-import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -14,13 +13,11 @@ import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
-import android.os.Environment
-import android.provider.MediaStore
 import android.view.WindowManager
 import androidx.exifinterface.media.ExifInterface
-import com.frameshift.wallpaper.model.BackdropStyle
-import com.frameshift.wallpaper.model.FitMode
-import com.frameshift.wallpaper.model.WallRecipe
+import elfy.tipsy.muse.model.BackdropStyle
+import elfy.tipsy.muse.model.FitMode
+import elfy.tipsy.muse.model.WallRecipe
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.abs
@@ -172,36 +169,6 @@ object WallpaperRenderer {
             if (tmp.exists()) tmp.delete()
         }
         return outFile
-    }
-
-    fun exportToGallery(context: Context, recipe: WallRecipe): String {
-        val renderedFile = File(recipe.renderedPath)
-        val fileToExport = if (renderedFile.exists()) renderedFile else {
-            renderAndSaveFull(context, recipe, renderedFile)
-        }
-        val safeName = recipe.displayName
-            .substringBeforeLast('.')
-            .replace(Regex("[^a-zA-Z0-9_\\-\\u4e00-\\u9fa5]"), "_")
-            .take(40)
-            .ifBlank { recipe.id }
-        val fileName = "FrameShift_${safeName}_${recipe.id.take(6)}.jpg"
-
-        val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
-            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-            put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/FrameShift")
-            put(MediaStore.Images.Media.IS_PENDING, 1)
-        }
-        val resolver = context.contentResolver
-        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-            ?: error("无法创建相册文件")
-        resolver.openOutputStream(uri)?.use { out ->
-            fileToExport.inputStream().use { input -> input.copyTo(out) }
-        } ?: error("无法写入相册文件")
-        values.clear()
-        values.put(MediaStore.Images.Media.IS_PENDING, 0)
-        resolver.update(uri, values, null, null)
-        return fileName
     }
 
     private fun drawVerticalGradient(canvas: Canvas, recipe: WallRecipe, outW: Int, outH: Int) {

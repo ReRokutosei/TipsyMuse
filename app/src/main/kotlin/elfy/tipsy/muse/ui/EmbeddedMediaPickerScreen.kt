@@ -1,0 +1,1029 @@
+package elfy.tipsy.muse.ui
+
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.t8rin.embeddedpicker.data.AndroidMediaRetriever
+import com.t8rin.embeddedpicker.domain.model.Album
+import com.t8rin.embeddedpicker.domain.model.AllowedMedia
+import com.t8rin.embeddedpicker.domain.model.Media
+import com.t8rin.embeddedpicker.domain.model.MediaDisplayOptions
+import com.t8rin.embeddedpicker.domain.model.MediaGroup
+import com.t8rin.embeddedpicker.domain.model.MediaGroupKey
+import com.t8rin.embeddedpicker.domain.model.MediaGroupingUtils
+import com.t8rin.embeddedpicker.permissions.MediaAccessLevel
+import com.t8rin.embeddedpicker.permissions.MediaAccessPermissions
+import elfy.tipsy.muse.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SmallTopAppBar
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ArrowDown
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle as JavaTextStyle
+import java.util.Locale
+import kotlin.math.floor
+
+private val GridGap = 1.dp
+private val AdaptiveMinCell = 100.dp
+
+@Composable
+fun EmbeddedMediaPickerScreen(
+    maxSelection: Int = 50,
+    onConfirm: (List<Uri>) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val retriever = remember { AndroidMediaRetriever(context.applicationContext) }
+
+    var accessLevel by remember { mutableStateOf(MediaAccessPermissions.accessLevel(context)) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        accessLevel = MediaAccessPermissions.accessLevel(context)
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        accessLevel = MediaAccessPermissions.accessLevel(context)
+    }
+
+    var albums by remember { mutableStateOf<List<Album>>(emptyList()) }
+    var mediaList by remember { mutableStateOf<List<Media>>(emptyList()) }
+    var groupedMedia by remember { mutableStateOf<List<MediaGroup>>(emptyList()) }
+    var selectedMedia by remember { mutableStateOf<List<Media>>(emptyList()) }
+    var selectedAlbumId by rememberSaveable { mutableLongStateOf(Album.ALL_ID) }
+    var isLoading by remember { mutableStateOf(false) }
+    var isRefreshing by remember { mutableStateOf(false) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+
+    var isSearching by rememberSaveable { mutableStateOf(false) }
+    val searchState = rememberTextFieldState()
+    var searchKeyword by rememberSaveable { mutableStateOf("") }
+    var refreshTick by remember { mutableIntStateOf(0) }
+    var mediaJob by remember { mutableStateOf<Job?>(null) }
+
+    val maxReachedMsg = stringResource(R.string.picker_max_reached, maxSelection)
+
+    LaunchedEffect(searchState) {
+        snapshotFlow { searchState.text.toString() }.collectLatest { text ->
+            searchKeyword = text
+        }
+    }
+
+    LaunchedEffect(accessLevel.isGranted) {
+        if (!accessLevel.isGranted) {
+            permissionLauncher.launch(MediaAccessPermissions.permissionsForRequest())
+        }
+    }
+
+    LaunchedEffect(accessLevel.isGranted, retriever) {
+        if (!accessLevel.isGranted) return@LaunchedEffect
+        retriever.observeMediaChanges().collect {
+            refreshTick++
+        }
+    }
+
+    LaunchedEffect(accessLevel.isGranted, refreshTick) {
+        if (!accessLevel.isGranted) return@LaunchedEffect
+        runCatching {
+            retriever.getAlbums().collect { loaded ->
+                albums = loaded
+                if (selectedAlbumId != Album.ALL_ID && loaded.none { it.id == selectedAlbumId }) {
+                    selectedAlbumId = Album.ALL_ID
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(accessLevel.isGranted, selectedAlbumId, refreshTick) {
+        if (!accessLevel.isGranted) return@LaunchedEffect
+        mediaJob?.cancel()
+        mediaJob = scope.launch {
+            if (mediaList.isEmpty()) isLoading = true else isRefreshing = true
+            loadError = null
+            runCatching {
+                retriever.getMedia(selectedAlbumId, AllowedMedia.Photos()).collect { loaded ->
+                    mediaList = loaded
+                    isLoading = false
+                    isRefreshing = false
+                }
+            }.onFailure { e ->
+                isLoading = false
+                isRefreshing = false
+                loadError = e.message
+            }
+        }
+    }
+
+    LaunchedEffect(mediaList, searchKeyword) {
+        groupedMedia = withContext(Dispatchers.Default) {
+            MediaGroupingUtils.filterSortAndGroup(
+                media = mediaList,
+                searchKeyword = searchKeyword,
+                displayOptions = MediaDisplayOptions()
+            )
+        }
+    }
+
+    BackHandler(enabled = true) {
+        when {
+            isSearching -> {
+                searchState.clearText()
+                searchKeyword = ""
+                isSearching = false
+            }
+            selectedMedia.isNotEmpty() -> {
+                selectedMedia = emptyList()
+            }
+            else -> onDismiss()
+        }
+    }
+
+    val toggleMedia: (Media) -> Unit = { media ->
+        val exists = selectedMedia.any { it.id == media.id }
+        selectedMedia = when {
+            exists -> selectedMedia.filterNot { it.id == media.id }
+            selectedMedia.size >= maxSelection -> {
+                Toast.makeText(context, maxReachedMsg, Toast.LENGTH_SHORT).show()
+                selectedMedia
+            }
+            else -> selectedMedia + media
+        }
+    }
+
+    val toggleGroup: (List<Media>) -> Unit = { items ->
+        val currentIds = selectedMedia.asSequence().map { it.id }.toHashSet()
+        val allSelected = items.isNotEmpty() && items.all { it.id in currentIds }
+        selectedMedia = if (allSelected) {
+            val removeIds = items.asSequence().map { it.id }.toHashSet()
+            selectedMedia.filterNot { it.id in removeIds }
+        } else {
+            val remaining = items.filter { it.id !in currentIds }
+            val slots = (maxSelection - selectedMedia.size).coerceAtLeast(0)
+            if (slots < remaining.size) {
+                Toast.makeText(context, maxReachedMsg, Toast.LENGTH_SHORT).show()
+            }
+            selectedMedia + remaining.take(slots)
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            SmallTopAppBar(
+                title = stringResource(R.string.picker_title),
+                navigationIcon = {
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
+                            contentDescription = stringResource(R.string.action_back),
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        if (!accessLevel.isGranted) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = stringResource(R.string.picker_no_permission),
+                    fontSize = 15.sp,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(14.dp))
+                TextButton(
+                    text = stringResource(R.string.picker_grant),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    onClick = { permissionLauncher.launch(MediaAccessPermissions.permissionsForRequest()) }
+                )
+            }
+            return@Scaffold
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = padding.calculateTopPadding())
+        ) {
+            AnimatedVisibility(
+                visible = albums.size > 1,
+                enter = expandVertically(tween(240)) + fadeIn(tween(200)),
+                exit = shrinkVertically(tween(200)) + fadeOut(tween(160))
+            ) {
+                MiuixAlbumRow(
+                    albums = albums,
+                    selectedAlbumId = selectedAlbumId,
+                    onSelectAlbum = { id -> selectedAlbumId = id }
+                )
+            }
+
+            AnimatedVisibility(
+                visible = accessLevel == MediaAccessLevel.PARTIAL,
+                enter = expandVertically(tween(180)) + fadeIn(tween(180)),
+                exit = shrinkVertically(tween(160)) + fadeOut(tween(140))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MiuixTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f))
+                        .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stringResource(R.string.picker_partial_banner),
+                        fontSize = 12.sp,
+                        color = MiuixTheme.colorScheme.onSecondaryContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        text = stringResource(R.string.picker_add_more),
+                        onClick = { permissionLauncher.launch(MediaAccessPermissions.permissionsForRequest()) }
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = isRefreshing,
+                enter = expandVertically(tween(160)) + fadeIn(tween(160)),
+                exit = shrinkVertically(tween(160)) + fadeOut(tween(160))
+            ) {
+                LinearProgressIndicator(
+                    progress = null,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MiuixTheme.colorScheme.surfaceContainer)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                when {
+                    isLoading && mediaList.isEmpty() -> {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    }
+
+                    searchKeyword.isBlank() && mediaList.isEmpty() && !isRefreshing -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(24.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = loadError ?: stringResource(R.string.picker_empty),
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            TextButton(
+                                text = stringResource(R.string.picker_retry),
+                                colors = ButtonDefaults.textButtonColorsPrimary(),
+                                onClick = { refreshTick++ }
+                            )
+                        }
+                    }
+
+                    searchKeyword.isNotBlank() && groupedMedia.isEmpty() -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .imePadding(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = stringResource(R.string.picker_search_empty),
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            )
+                        }
+                    }
+
+                    else -> {
+                        MiuixMediaGrid(
+                            groups = groupedMedia,
+                            selectedMedia = selectedMedia,
+                            bottomPadding = padding.calculateBottomPadding() + 96.dp,
+                            onMediaClick = toggleMedia,
+                            onToggleGroup = toggleGroup
+                        )
+                    }
+                }
+
+                // Bottom-right clear + confirm button
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = selectedMedia.isNotEmpty() && !isSearching,
+                    enter = fadeIn(tween(200)) + scaleIn(initialScale = 0.9f, animationSpec = tween(200)),
+                    exit = fadeOut(tween(160)) + scaleOut(targetScale = 0.9f, animationSpec = tween(160)),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .navigationBarsPadding()
+                        .padding(end = 16.dp, bottom = 16.dp)
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MiuixTheme.colorScheme.secondaryContainer)
+                                .clickable { selectedMedia = emptyList() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
+                                contentDescription = stringResource(R.string.picker_clear),
+                                tint = MiuixTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        Box {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(MiuixTheme.colorScheme.primary)
+                                    .clickable {
+                                        onConfirm(selectedMedia.map { it.uri.toUri() })
+                                    }
+                                    .padding(horizontal = 18.dp, vertical = 12.dp)
+                            ) {
+                                Icon(
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
+                                    contentDescription = null,
+                                    tint = MiuixTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.picker_pick),
+                                    color = MiuixTheme.colorScheme.onPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
+                                    .clip(CircleShape)
+                                    .background(MiuixTheme.colorScheme.error)
+                                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = selectedMedia.size.toString(),
+                                    color = Color.White,
+                                    style = TextStyle(
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        lineHeight = TextUnit.Unspecified,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                                    ),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Bottom-left search trigger / expanded text field
+                AnimatedContent(
+                    targetState = isSearching,
+                    transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(150)) },
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .padding(horizontal = 16.dp, vertical = 16.dp)
+                ) { searching ->
+                    if (searching) {
+                        TextField(
+                            state = searchState,
+                            label = stringResource(R.string.picker_search),
+                            useLabelAsPlaceholder = true,
+                            cornerRadius = 24.dp,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            leadingIcon = {
+                                IconButton(onClick = {
+                                    searchState.clearText()
+                                    searchKeyword = ""
+                                    isSearching = false
+                                }) {
+                                    Icon(
+                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
+                                        contentDescription = stringResource(R.string.action_cancel),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            },
+                            trailingIcon = if (searchKeyword.isNotEmpty()) {
+                                {
+                                    IconButton(onClick = { searchState.clearText() }) {
+                                        Icon(
+                                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
+                                            contentDescription = stringResource(R.string.picker_clear),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            } else {
+                                null
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(MiuixTheme.colorScheme.secondaryContainer)
+                                .clickable { isSearching = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
+                                contentDescription = stringResource(R.string.picker_search),
+                                tint = MiuixTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiuixAlbumRow(
+    albums: List<Album>,
+    selectedAlbumId: Long,
+    onSelectAlbum: (Long) -> Unit
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val displayAlbums = remember(albums) {
+        if (albums.any { it.id == Album.ALL_ID }) {
+            albums
+        } else {
+            listOf(
+                Album(
+                    id = Album.ALL_ID,
+                    label = "",
+                    uri = "",
+                    pathToThumbnail = "",
+                    relativePath = "",
+                    timestamp = 0L,
+                    count = 0L
+                )
+            ) + albums
+        }
+    }
+    val rotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(240)
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MiuixTheme.colorScheme.surfaceContainer),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        LazyRow(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            items(displayAlbums, key = { it.id }) { album ->
+                MiuixAlbumChip(
+                    album = album,
+                    isSelected = album.id == selectedAlbumId,
+                    expanded = expanded,
+                    onClick = {
+                        val next = if (album.id == selectedAlbumId && album.id != Album.ALL_ID) {
+                            Album.ALL_ID
+                        } else {
+                            album.id
+                        }
+                        onSelectAlbum(next)
+                    }
+                )
+            }
+        }
+        IconButton(
+            onClick = { expanded = !expanded },
+            modifier = Modifier.padding(end = 4.dp)
+        ) {
+            Icon(
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.ArrowDown),
+                contentDescription = stringResource(
+                    if (expanded) R.string.picker_collapse_albums else R.string.picker_expand_albums
+                ),
+                modifier = Modifier
+                    .size(20.dp)
+                    .rotate(rotation)
+            )
+        }
+    }
+}
+
+@Composable
+private fun MiuixAlbumChip(
+    album: Album,
+    isSelected: Boolean,
+    expanded: Boolean,
+    onClick: () -> Unit
+) {
+    val density = LocalDensity.current
+    var titleWidthPx by remember { mutableIntStateOf(0) }
+    val bgColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            MiuixTheme.colorScheme.primary.copy(alpha = 0.16f)
+        } else {
+            MiuixTheme.colorScheme.surfaceContainerHigh
+        },
+        animationSpec = tween(180)
+    )
+    val fgColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            MiuixTheme.colorScheme.primary
+        } else {
+            MiuixTheme.colorScheme.onSurface
+        },
+        animationSpec = tween(180)
+    )
+
+    val isAll = album.id == Album.ALL_ID
+    val title = if (isAll) stringResource(R.string.picker_all) else album.label
+    val thumbWidth = with(density) { titleWidthPx.toDp() }.coerceAtLeast(100.dp)
+    val thumbPx = remember(thumbWidth, density) {
+        with(density) { thumbWidth.roundToPx() }
+    }
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(bgColor)
+            .clickable(onClick = onClick)
+            .animateContentSize(tween(240), alignment = Alignment.Center)
+            .then(if (isAll && expanded) Modifier.height(144.dp) else Modifier)
+            .padding(horizontal = 12.dp, vertical = if (expanded) 10.dp else 7.dp)
+    ) {
+        Text(
+            text = title,
+            color = fgColor,
+            fontSize = 13.sp,
+            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.onSizeChanged { titleWidthPx = it.width }
+        )
+
+        AnimatedVisibility(
+            visible = expanded && !isAll && album.uri.isNotEmpty(),
+            enter = fadeIn(tween(200)) + expandVertically(tween(240)),
+            exit = fadeOut(tween(160)) + shrinkVertically(tween(200))
+        ) {
+            val cover = rememberMediaThumbnail(album.uri, album.timestamp, thumbPx)
+            Box(
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .height(100.dp)
+                    .width(thumbWidth)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MiuixTheme.colorScheme.surfaceContainerHighest),
+                contentAlignment = Alignment.Center
+            ) {
+                if (cover != null) {
+                    Image(
+                        bitmap = cover,
+                        contentDescription = title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.56f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = album.count.toString(),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MiuixTheme.colorScheme.onSurface
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiuixMediaGrid(
+    groups: List<MediaGroup>,
+    selectedMedia: List<Media>,
+    bottomPadding: Dp,
+    onMediaClick: (Media) -> Unit,
+    onToggleGroup: (List<Media>) -> Unit
+) {
+    val selectionMap = remember(selectedMedia) {
+        buildMap(selectedMedia.size) {
+            selectedMedia.forEachIndexed { idx, media -> put(media.id, idx) }
+        }
+    }
+    val showNumber = selectedMedia.size > 1
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val density = LocalDensity.current
+        val columns = remember(maxWidth) {
+            floor((maxWidth + GridGap) / (AdaptiveMinCell + GridGap))
+                .toInt()
+                .coerceIn(2, 6)
+        }
+        val cellSize = remember(maxWidth, columns) {
+            ((maxWidth - GridGap * (columns - 1)) / columns).coerceAtLeast(1.dp)
+        }
+        val thumbSizePx = remember(cellSize, density) {
+            with(density) { (cellSize * 1.3f).roundToPx() }
+        }
+
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columns),
+            horizontalArrangement = Arrangement.spacedBy(GridGap),
+            verticalArrangement = Arrangement.spacedBy(GridGap),
+            contentPadding = PaddingValues(bottom = bottomPadding),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            groups.forEach { group ->
+                if (group.key != MediaGroupKey.All) {
+                    item(
+                        key = "header_${group.key.hashCode()}",
+                        span = { GridItemSpan(maxLineSpan) },
+                        contentType = "header"
+                    ) {
+                        val label = formatGroupLabel(group.key)
+                        val allSelected = group.items.isNotEmpty() && group.items.all { it.id in selectionMap }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 8.dp, end = 10.dp, top = 12.dp, bottom = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MiuixTheme.colorScheme.onSurface,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(MiuixTheme.colorScheme.surfaceContainerHigh)
+                                    .clickable { onToggleGroup(group.items) }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                            MiuixCheckCircle(
+                                isChecked = allSelected,
+                                selectionIndex = -1,
+                                size = 22.dp,
+                                darkBorderOnUnchecked = true,
+                                onClick = { onToggleGroup(group.items) }
+                            )
+                        }
+                    }
+                }
+
+                items(
+                    items = group.items,
+                    key = { it.id },
+                    contentType = { "media" }
+                ) { media ->
+                    val index = selectionMap[media.id] ?: -1
+                    MiuixMediaCell(
+                        media = media,
+                        cellSize = cellSize,
+                        thumbSizePx = thumbSizePx,
+                        isSelected = index >= 0,
+                        selectionIndex = if (showNumber) index else -1,
+                        onClick = { onMediaClick(media) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MiuixMediaCell(
+    media: Media,
+    cellSize: Dp,
+    thumbSizePx: Int,
+    isSelected: Boolean,
+    selectionIndex: Int,
+    onClick: () -> Unit
+) {
+    val thumb = rememberMediaThumbnail(media.uri, media.dateModified, thumbSizePx)
+    val maxInset = minOf(10.dp, cellSize / 8f)
+    val inset by animateDpAsState(if (isSelected) maxInset else 0.dp, tween(150))
+    val corner by animateDpAsState(if (isSelected) 12.dp else 4.dp, tween(150))
+    val borderWidth by animateDpAsState(if (isSelected) 2.dp else 0.dp, tween(150))
+    val badgeScale by animateFloatAsState(if (isSelected) 0.55f else 1f, tween(150))
+    val shadow = remember {
+        Shadow(color = Color.Black.copy(alpha = 0.72f), offset = Offset(0f, 1.5f), blurRadius = 6f)
+    }
+    val shape = RoundedCornerShape(corner)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(4.dp))
+            .background(MiuixTheme.colorScheme.surfaceContainer)
+            .combinedClickable(onClick = onClick)
+    ) {
+        if (thumb != null) {
+            Image(
+                bitmap = thumb,
+                contentDescription = media.displayName,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(inset)
+                    .clip(shape)
+                    .then(
+                        if (borderWidth > 0.dp) {
+                            Modifier.border(borderWidth, MiuixTheme.colorScheme.primary, shape)
+                        } else {
+                            Modifier
+                        }
+                    )
+            )
+        }
+
+        // Top-left selection circle (empty / checkmark for single / centered number for >1)
+        MiuixCheckCircle(
+            isChecked = isSelected,
+            selectionIndex = selectionIndex,
+            size = 24.dp,
+            darkBorderOnUnchecked = false,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(4.dp)
+        )
+
+        if (cellSize >= 56.dp) {
+            val ext = remember(media.displayName, media.mimeType) {
+                media.fileExtension.uppercase(Locale.ROOT)
+            }
+            if (ext.isNotEmpty()) {
+                Text(
+                    text = ext,
+                    color = Color.White,
+                    style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.SemiBold, shadow = shadow),
+                    maxLines = 1,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 4.dp + inset * 0.4f, end = 5.dp + inset * 0.4f)
+                        .graphicsLayer {
+                            scaleX = badgeScale
+                            scaleY = badgeScale
+                            transformOrigin = TransformOrigin(1f, 0f)
+                        }
+                )
+            }
+
+            if (media.size > 0L) {
+                Text(
+                    text = media.humanFileSize,
+                    color = Color.White,
+                    style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Medium, shadow = shadow),
+                    maxLines = 1,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(bottom = 4.dp + inset * 0.4f, start = 5.dp + inset * 0.4f)
+                        .graphicsLayer {
+                            scaleX = badgeScale
+                            scaleY = badgeScale
+                            transformOrigin = TransformOrigin(0f, 1f)
+                        }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiuixCheckCircle(
+    isChecked: Boolean,
+    selectionIndex: Int,
+    size: Dp,
+    darkBorderOnUnchecked: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
+) {
+    val bgColor = when {
+        isChecked -> MiuixTheme.colorScheme.primary
+        darkBorderOnUnchecked -> Color.Transparent
+        else -> Color.Black.copy(alpha = 0.22f)
+    }
+    val borderColor = when {
+        isChecked -> MiuixTheme.colorScheme.primary
+        darkBorderOnUnchecked -> MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.7f)
+        else -> Color.White.copy(alpha = 0.85f)
+    }
+    Box(
+        modifier = modifier
+            .size(size)
+            .padding(2.dp)
+            .clip(CircleShape)
+            .background(bgColor)
+            .border(1.5.dp, borderColor, CircleShape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        contentAlignment = Alignment.Center
+    ) {
+        if (isChecked && selectionIndex >= 0) {
+            val number = selectionIndex + 1
+            Text(
+                text = number.toString(),
+                color = MiuixTheme.colorScheme.onPrimary,
+                style = TextStyle(
+                    fontSize = if (number >= 10) 10.sp else 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = TextUnit.Unspecified,
+                    textAlign = TextAlign.Center,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                ),
+                maxLines = 1
+            )
+        } else if (isChecked) {
+            Icon(
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
+                contentDescription = null,
+                tint = MiuixTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(size * 0.58f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun formatGroupLabel(key: MediaGroupKey): String {
+    val locale = LocalLocale.current.platformLocale
+    return when (key) {
+        MediaGroupKey.Today -> stringResource(R.string.picker_today)
+        MediaGroupKey.Yesterday -> stringResource(R.string.picker_yesterday)
+        is MediaGroupKey.RecentWeekday -> key.dayOfWeek.getDisplayName(JavaTextStyle.FULL, locale)
+        is MediaGroupKey.Date -> {
+            val pattern = if (key.date.year == LocalDate.now().year) {
+                if (locale.language == Locale.CHINESE.language) "M月d日 EEEE" else "EEE, d MMMM"
+            } else {
+                if (locale.language == Locale.CHINESE.language) "yyyy年M月d日 EEEE" else "EEE, d MMMM yyyy"
+            }
+            key.date.format(DateTimeFormatter.ofPattern(pattern, locale))
+        }
+        is MediaGroupKey.Month -> {
+            val ym = YearMonth.of(key.year, key.month)
+            val pattern = if (locale.language == Locale.CHINESE.language) "yyyy年M月" else "MMMM yyyy"
+            ym.format(DateTimeFormatter.ofPattern(pattern, locale))
+        }
+        is MediaGroupKey.Year -> key.year.toString()
+        is MediaGroupKey.MimeType -> key.mimeType.uppercase(Locale.ROOT)
+        is MediaGroupKey.Extension -> key.extension.uppercase(Locale.ROOT)
+        MediaGroupKey.All -> stringResource(R.string.picker_all)
+    }
+}
