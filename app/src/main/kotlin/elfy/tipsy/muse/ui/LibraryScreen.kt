@@ -402,10 +402,10 @@ private fun CarouselLibraryDeck(
             .fillMaxSize()
             .padding(
                 top = topPadding.calculateTopPadding() + 8.dp,
-                bottom = topPadding.calculateBottomPadding() + 92.dp,
+                bottom = topPadding.calculateBottomPadding() + 84.dp,
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         if (!selectionMode) {
             LibraryHeaderCard(
@@ -416,29 +416,28 @@ private fun CarouselLibraryDeck(
             )
         }
 
-        Spacer(modifier = Modifier.weight(0.4f))
-
-        // Horizontal stacked card deck with depth scaling, tilt & z-index overlap.
+        // Horizontal stacked card deck filling vertical space with tactile side-card fan.
         HorizontalPager(
             state = pagerState,
-            contentPadding = PaddingValues(horizontal = 76.dp),
-            pageSpacing = (-28).dp,
+            contentPadding = PaddingValues(horizontal = 52.dp),
+            pageSpacing = (-44).dp,
             beyondViewportPageCount = 2,
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(6.5f),
+                .weight(1f),
         ) { page ->
             val wall = walls[page]
             val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
             val absOffset = abs(pageOffset).coerceIn(0f, 2f)
-            val scale = lerp(0.76f, 1f, 1f - absOffset.coerceIn(0f, 1f))
-            val alpha = lerp(0.48f, 1f, 1f - absOffset.coerceIn(0f, 1f))
-            val rotation = (-pageOffset * 5f).coerceIn(-9f, 9f)
+            val scale = lerp(0.84f, 1f, 1f - absOffset.coerceIn(0f, 1f))
+            val alpha = lerp(0.66f, 1f, 1f - absOffset.coerceIn(0f, 1f))
+            val rotation = (-pageOffset * 3.5f).coerceIn(-6f, 6f)
+            val translateX = -pageOffset * 18f
             val isSelected = wall.id in selectedIds
             val isCurrent = wall.id == lastWallId
 
-            val thumb = rememberFileBitmap(wall.renderedPath, wall.renderVersion, maxEdge = 900)
-            val shape = RoundedCornerShape(22.dp)
+            val thumb = rememberFileBitmap(wall.renderedPath, wall.renderVersion, maxEdge = 960)
+            val shape = RoundedCornerShape(24.dp)
 
             Box(
                 modifier = Modifier
@@ -447,6 +446,7 @@ private fun CarouselLibraryDeck(
                     .graphicsLayer {
                         scaleX = scale
                         scaleY = scale
+                        translationX = translateX
                         this.alpha = alpha
                         rotationZ = rotation
                     },
@@ -454,6 +454,7 @@ private fun CarouselLibraryDeck(
             ) {
                 Box(
                     modifier = Modifier
+                        .fillMaxWidth(0.86f)
                         .aspectRatio(phoneAspect)
                         .clip(shape)
                         .then(
@@ -608,7 +609,5 @@ private fun CarouselLibraryDeck(
                 }
             }
         }
-
-        Spacer(modifier = Modifier.weight(0.4f))
     }
 }

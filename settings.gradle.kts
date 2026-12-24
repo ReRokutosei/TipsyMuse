@@ -17,8 +17,7 @@ dependencyResolutionManagement {
 rootProject.name = "TipsyMuse"
 
 include(":app")
-include(":embedded-picker-core")
-project(":embedded-picker-core").projectDir = file("../Chimera/Kotlin/t8rin/embedded-picker-core")
+include(":t8rin:embedded-picker-core")
 
 includeBuild("../miuix") {
     dependencySubstitution {

@@ -22,7 +22,7 @@ Xiaomi's built-in Wallpaper Carousel center-crops local images aggressively and 
 
 ## Build
 
-Requires Android SDK 37.2, JDK 25, sibling `../miuix`, and sibling `../Chimera/Kotlin/t8rin/embedded-picker-core`.
+Requires Android SDK 37.2, JDK 25, and sibling `../miuix`. (`t8rin/embedded-picker-core` is vendored in-repo under Apache-2.0.)
 
 ```bash
 # Debug (ARM64-only, logs enabled)

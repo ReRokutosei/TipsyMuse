@@ -89,7 +89,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.onnxruntime.android)
 
-    implementation(project(":embedded-picker-core"))
+    implementation(project(":t8rin:embedded-picker-core"))
 
     implementation(libs.miuix.ui)
     implementation(libs.miuix.preference)

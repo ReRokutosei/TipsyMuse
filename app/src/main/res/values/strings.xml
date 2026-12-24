@@ -51,6 +51,28 @@
     <string name="picker_today">Today</string>
     <string name="picker_yesterday">Yesterday</string>
     <string name="picker_max_reached">Up to %1$d items</string>
+    <string name="picker_grid_columns">Grid columns</string>
+    <string name="picker_columns_auto">Auto</string>
+    <string name="picker_columns_count">%1$d columns</string>
+    <string name="picker_sort_and_group">Sort and group</string>
+    <string name="picker_sort_by">Sort</string>
+    <string name="picker_group_by">Group</string>
+    <string name="picker_order_desc">Descending</string>
+    <string name="picker_order_asc">Ascending</string>
+    <string name="picker_order_modified">Modified</string>
+    <string name="picker_order_taken">Date taken</string>
+    <string name="picker_order_size">Size</string>
+    <string name="picker_order_label">Name</string>
+    <string name="picker_order_ext">Extension</string>
+    <string name="picker_group_day">Day</string>
+    <string name="picker_group_month">Month</string>
+    <string name="picker_group_year">Year</string>
+    <string name="picker_group_mime">Type</string>
+    <string name="picker_group_ext">Extension</string>
+    <string name="picker_group_all">Ungrouped</string>
+    <string name="picker_preview_select">Select</string>
+    <string name="picker_preview_selected">Selected</string>
+    <string name="picker_preview_close">Close preview</string>
 
     <!-- Enums -->
     <string name="fit_mode_crop">Smart crop</string>

@@ -2,12 +2,14 @@ package elfy.tipsy.muse.ui
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.CancellationSignal
 import android.util.LruCache
 import android.util.Size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,10 +24,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.max
 
 /**
- * Lightweight zero-dependency MediaStore thumbnail loader using Android's
- * ContentResolver.loadThumbnail() backed by an in-memory LruCache.
+ * Lightweight zero-dependency MediaStore thumbnail & preview loader using Android's
+ * ContentResolver.loadThumbnail() and ImageDecoder backed by an in-memory LruCache.
  */
 object MediaThumbLoader {
     private const val MAX_CACHE_KB = 48 * 1024 // 48 MiB
@@ -72,6 +75,27 @@ object MediaThumbLoader {
         }
     }
 
+    suspend fun loadPreview(
+        context: Context,
+        uriString: String,
+        maxEdge: Int = 1600
+    ): Bitmap? = withContext(Dispatchers.IO) {
+        runCatching {
+            val source = ImageDecoder.createSource(context.contentResolver, uriString.toUri())
+            ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                val longest = max(info.size.width, info.size.height).coerceAtLeast(1)
+                if (longest > maxEdge) {
+                    val scale = maxEdge.toFloat() / longest.toFloat()
+                    decoder.setTargetSize(
+                        (info.size.width * scale).toInt().coerceAtLeast(1),
+                        (info.size.height * scale).toInt().coerceAtLeast(1)
+                    )
+                }
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            }
+        }.getOrNull()
+    }
+
     fun clear() {
         cache.evictAll()
     }
@@ -109,6 +133,22 @@ internal fun rememberMediaThumbnail(
             signal.cancel()
             job.cancel()
         }
+    }
+
+    return bitmap
+}
+
+@Composable
+internal fun rememberPreviewBitmap(
+    uriString: String,
+    maxEdge: Int = 1600
+): ImageBitmap? {
+    val context = LocalContext.current.applicationContext
+    var bitmap by remember(uriString, maxEdge) { mutableStateOf<ImageBitmap?>(null) }
+
+    LaunchedEffect(uriString, maxEdge) {
+        if (uriString.isEmpty()) return@LaunchedEffect
+        bitmap = MediaThumbLoader.loadPreview(context, uriString, maxEdge)?.asImageBitmap()
     }
 
     return bitmap

@@ -8,7 +8,7 @@ Lightweight personal Android wallpaper adapter and rotation app for Xiaomi Hyper
 - **Package / Application ID**: `elfy.tipsy.muse`
 - **SDK**: `compileSdk = 37.2`, `minSdk = 37`, `targetSdk = 37`, `abiFilters = ["arm64-v8a"]`
 - **UI**: Local composite build `includeBuild("../miuix")` (`miuix-ui`, `miuix-preference`, `miuix-icons-symbol`)
-- **Media picker core**: Shared module `:embedded-picker-core` mapped to `../Chimera/Kotlin/t8rin/embedded-picker-core` (zero M3/AppCompat/Coil)
+- **Media picker core**: Vendored module `:t8rin:embedded-picker-core` (`t8rin/embedded-picker-core/`, Apache-2.0, derived from ImageToolbox/Chimera; zero M3/AppCompat/Coil)
 - **Gradle**: `9.9.4`, AGP `9.5.3`, Kotlin `2.5.0`, JVM toolchain `25` (bytecode target `21`)
 - **Build command**:
   ```bash

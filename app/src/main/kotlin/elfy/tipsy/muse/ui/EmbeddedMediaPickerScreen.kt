@@ -45,8 +45,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -73,10 +75,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.PlatformTextStyle
@@ -102,6 +106,7 @@ import com.t8rin.embeddedpicker.domain.model.MediaGroupingUtils
 import com.t8rin.embeddedpicker.permissions.MediaAccessLevel
 import com.t8rin.embeddedpicker.permissions.MediaAccessPermissions
 import elfy.tipsy.muse.R
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
@@ -122,6 +127,8 @@ import top.yukonga.miuix.kmp.icon.symbol.ArrowDown
 import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Filter
+import top.yukonga.miuix.kmp.icon.symbol.GridView
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
@@ -166,6 +173,12 @@ fun EmbeddedMediaPickerScreen(
     var isRefreshing by remember { mutableStateOf(false) }
     var loadError by remember { mutableStateOf<String?>(null) }
 
+    var displayOptions by remember { mutableStateOf(MediaDisplayOptions()) }
+    var columnCount by rememberSaveable { mutableIntStateOf(0) } // 0 = adaptive min 100.dp
+    var showColumnSheet by remember { mutableStateOf(false) }
+    var showSortGroupSheet by remember { mutableStateOf(false) }
+    var previewMedia by remember { mutableStateOf<Media?>(null) }
+
     var isSearching by rememberSaveable { mutableStateOf(false) }
     val searchState = rememberTextFieldState()
     var searchKeyword by rememberSaveable { mutableStateOf("") }
@@ -173,6 +186,8 @@ fun EmbeddedMediaPickerScreen(
     var mediaJob by remember { mutableStateOf<Job?>(null) }
 
     val maxReachedMsg = stringResource(R.string.picker_max_reached, maxSelection)
+    val gridState = rememberLazyGridState()
+    val flatMedia = remember(groupedMedia) { groupedMedia.flatMap { it.items } }
 
     LaunchedEffect(searchState) {
         snapshotFlow { searchState.text.toString() }.collectLatest { text ->
@@ -202,7 +217,7 @@ fun EmbeddedMediaPickerScreen(
                     selectedAlbumId = Album.ALL_ID
                 }
             }
-        } catch (e: kotlinx.coroutines.CancellationException) {
+        } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             // Keep existing album chips visible on transient query errors.
@@ -215,13 +230,15 @@ fun EmbeddedMediaPickerScreen(
         mediaJob = scope.launch {
             if (mediaList.isEmpty()) isLoading = true else isRefreshing = true
             loadError = null
-            runCatching {
+            try {
                 retriever.getMedia(selectedAlbumId, AllowedMedia.Photos()).collect { loaded ->
                     mediaList = loaded
                     isLoading = false
                     isRefreshing = false
                 }
-            }.onFailure { e ->
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
                 isLoading = false
                 isRefreshing = false
                 loadError = e.message
@@ -229,18 +246,21 @@ fun EmbeddedMediaPickerScreen(
         }
     }
 
-    LaunchedEffect(mediaList, searchKeyword) {
+    LaunchedEffect(mediaList, searchKeyword, displayOptions) {
         groupedMedia = withContext(Dispatchers.Default) {
             MediaGroupingUtils.filterSortAndGroup(
                 media = mediaList,
                 searchKeyword = searchKeyword,
-                displayOptions = MediaDisplayOptions()
+                displayOptions = displayOptions
             )
         }
     }
 
     BackHandler(enabled = true) {
         when {
+            previewMedia != null -> previewMedia = null
+            showSortGroupSheet -> showSortGroupSheet = false
+            showColumnSheet -> showColumnSheet = false
             isSearching -> {
                 searchState.clearText()
                 searchKeyword = ""
@@ -292,6 +312,17 @@ fun EmbeddedMediaPickerScreen(
                             contentDescription = stringResource(R.string.action_back),
                             modifier = Modifier.size(24.dp)
                         )
+                    }
+                },
+                actions = {
+                    if (accessLevel.isGranted) {
+                        IconButton(onClick = { showColumnSheet = true }) {
+                            Icon(
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.GridView),
+                                contentDescription = stringResource(R.string.picker_grid_columns),
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                     }
                 }
             )
@@ -430,10 +461,22 @@ fun EmbeddedMediaPickerScreen(
                     else -> {
                         MiuixMediaGrid(
                             groups = groupedMedia,
+                            flatMedia = flatMedia,
                             selectedMedia = selectedMedia,
+                            columnCount = columnCount,
+                            gridState = gridState,
                             bottomPadding = padding.calculateBottomPadding() + 96.dp,
+                            onColumnCountChange = { columnCount = it },
                             onMediaClick = toggleMedia,
+                            onMediaLongClick = { previewMedia = it },
                             onToggleGroup = toggleGroup
+                        )
+
+                        MiuixFastScroller(
+                            state = gridState,
+                            groups = groupedMedia,
+                            bottomPadding = padding.calculateBottomPadding() + 96.dp,
+                            formatLabel = { key -> formatGroupLabel(key) }
                         )
                     }
                 }
@@ -519,7 +562,7 @@ fun EmbeddedMediaPickerScreen(
                     }
                 }
 
-                // Bottom-left search trigger / expanded text field
+                // Bottom-left compact Search + Sort/Group pill (expands cleanly without overlapping Pick)
                 AnimatedContent(
                     targetState = isSearching,
                     contentAlignment = Alignment.BottomStart,
@@ -566,25 +609,88 @@ fun EmbeddedMediaPickerScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                     } else {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(MiuixTheme.colorScheme.secondaryContainer)
-                                .clickable { isSearching = true },
-                            contentAlignment = Alignment.Center
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
-                                contentDescription = stringResource(R.string.picker_search),
-                                tint = MiuixTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(20.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 44.dp, height = 46.dp)
+                                    .clip(
+                                        RoundedCornerShape(
+                                            topStart = 23.dp,
+                                            bottomStart = 23.dp,
+                                            topEnd = 8.dp,
+                                            bottomEnd = 8.dp
+                                        )
+                                    )
+                                    .background(MiuixTheme.colorScheme.secondaryContainer)
+                                    .clickable { isSearching = true },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
+                                    contentDescription = stringResource(R.string.picker_search),
+                                    tint = MiuixTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 44.dp, height = 46.dp)
+                                    .clip(
+                                        RoundedCornerShape(
+                                            topStart = 8.dp,
+                                            bottomStart = 8.dp,
+                                            topEnd = 23.dp,
+                                            bottomEnd = 23.dp
+                                        )
+                                    )
+                                    .background(MiuixTheme.colorScheme.surfaceContainerHighest)
+                                    .clickable { showSortGroupSheet = true },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Filter),
+                                    contentDescription = stringResource(R.string.picker_sort_and_group),
+                                    tint = MiuixTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
         }
+    }
+
+    MiuixGridColumnSheet(
+        show = showColumnSheet,
+        currentColumns = columnCount,
+        onSelectColumns = { columnCount = it },
+        onDismiss = { showColumnSheet = false }
+    )
+
+    MiuixSortAndGroupSheet(
+        show = showSortGroupSheet,
+        displayOptions = displayOptions,
+        onOrderChange = { displayOptions = displayOptions.copy(order = it) },
+        onGroupingChange = { displayOptions = displayOptions.copy(grouping = it) },
+        onDismiss = { showSortGroupSheet = false }
+    )
+
+    val currentPreview = previewMedia
+    if (currentPreview != null && flatMedia.isNotEmpty()) {
+        val initialIndex = remember(currentPreview, flatMedia) {
+            flatMedia.indexOfFirst { it.id == currentPreview.id }.coerceAtLeast(0)
+        }
+        MiuixImagePagerOverlay(
+            mediaList = flatMedia,
+            initialIndex = initialIndex,
+            selectedMedia = selectedMedia,
+            onToggleSelect = toggleMedia,
+            onDismiss = { previewMedia = null }
+        )
     }
 }
 
@@ -760,9 +866,14 @@ private fun MiuixAlbumChip(
 @Composable
 private fun MiuixMediaGrid(
     groups: List<MediaGroup>,
+    flatMedia: List<Media>,
     selectedMedia: List<Media>,
+    columnCount: Int,
+    gridState: LazyGridState,
     bottomPadding: Dp,
+    onColumnCountChange: (Int) -> Unit,
     onMediaClick: (Media) -> Unit,
+    onMediaLongClick: (Media) -> Unit,
     onToggleGroup: (List<Media>) -> Unit
 ) {
     val selectionMap = remember(selectedMedia) {
@@ -770,28 +881,46 @@ private fun MiuixMediaGrid(
             selectedMedia.forEachIndexed { idx, media -> put(media.id, idx) }
         }
     }
+    val selectedIds = remember(selectionMap) { selectionMap.keys }
+    val mediaById = remember(flatMedia) { flatMedia.associateBy { it.id } }
     val showNumber = selectedMedia.size > 1
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val density = LocalDensity.current
-        val columns = remember(maxWidth) {
-            floor((maxWidth + GridGap) / (AdaptiveMinCell + GridGap))
-                .toInt()
-                .coerceIn(2, 6)
+        val resolvedColumns = remember(maxWidth, columnCount) {
+            if (columnCount <= 0) {
+                floor((maxWidth + GridGap) / (AdaptiveMinCell + GridGap))
+                    .toInt()
+                    .coerceIn(2, 6)
+            } else {
+                columnCount.coerceIn(1, 6)
+            }
         }
-        val cellSize = remember(maxWidth, columns) {
-            ((maxWidth - GridGap * (columns - 1)) / columns).coerceAtLeast(1.dp)
+        val cellSize = remember(maxWidth, resolvedColumns) {
+            ((maxWidth - GridGap * (resolvedColumns - 1)) / resolvedColumns).coerceAtLeast(1.dp)
         }
         val thumbSizePx = remember(cellSize, density) {
             with(density) { (cellSize * 1.3f).roundToPx() }
         }
 
         LazyVerticalGrid(
-            columns = GridCells.Fixed(columns),
+            state = gridState,
+            columns = GridCells.Fixed(resolvedColumns),
             horizontalArrangement = Arrangement.spacedBy(GridGap),
             verticalArrangement = Arrangement.spacedBy(GridGap),
             contentPadding = PaddingValues(bottom = bottomPadding),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .pinchToZoomGrid(
+                    currentColumns = resolvedColumns,
+                    onColumnCountChange = onColumnCountChange
+                )
+                .dragSelectGrid(
+                    gridState = gridState,
+                    mediaById = mediaById,
+                    selectedIds = selectedIds,
+                    onToggleSelect = onMediaClick
+                )
         ) {
             groups.forEach { group ->
                 if (group.key != MediaGroupKey.All) {
@@ -843,7 +972,8 @@ private fun MiuixMediaGrid(
                         thumbSizePx = thumbSizePx,
                         isSelected = index >= 0,
                         selectionIndex = if (showNumber) index else -1,
-                        onClick = { onMediaClick(media) }
+                        onClick = { onMediaClick(media) },
+                        onLongClick = { onMediaLongClick(media) }
                     )
                 }
             }
@@ -859,8 +989,10 @@ private fun MiuixMediaCell(
     thumbSizePx: Int,
     isSelected: Boolean,
     selectionIndex: Int,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
 ) {
+    val haptics = LocalHapticFeedback.current
     val thumb = rememberMediaThumbnail(media.uri, media.dateModified, thumbSizePx)
     val maxInset = minOf(10.dp, cellSize / 8f)
     val inset by animateDpAsState(if (isSelected) maxInset else 0.dp, tween(150))
@@ -878,7 +1010,16 @@ private fun MiuixMediaCell(
             .aspectRatio(1f)
             .clip(RoundedCornerShape(4.dp))
             .background(MiuixTheme.colorScheme.surfaceContainer)
-            .combinedClickable(onClick = onClick)
+            .combinedClickable(
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                },
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongClick()
+                }
+            )
     ) {
         if (thumb != null) {
             Image(
