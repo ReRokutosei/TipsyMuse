@@ -437,7 +437,7 @@ private fun CarouselLibraryDeck(
             val isCurrent = wall.id == lastWallId
 
             val thumb = rememberFileBitmap(wall.renderedPath, wall.renderVersion, maxEdge = 960)
-            val shape = RoundedCornerShape(24.dp)
+            val shape = RoundedCornerShape(12.dp)
 
             Box(
                 modifier = Modifier
@@ -459,11 +459,11 @@ private fun CarouselLibraryDeck(
                         .clip(shape)
                         .then(
                             if (isSelected) {
-                                Modifier.border(3.dp, MiuixTheme.colorScheme.primary, shape)
+                                Modifier.border(2.5.dp, MiuixTheme.colorScheme.primary, shape)
                             } else {
                                 Modifier.border(
-                                    1.dp,
-                                    Color.White.copy(alpha = 0.14f),
+                                    1.2.dp,
+                                    Color.White.copy(alpha = 0.22f),
                                     shape,
                                 )
                             },

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -317,14 +318,38 @@ fun EditorScreen(
                             onClick = { onSave(draft) },
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MiuixTheme.colorScheme.surfaceContainerHigh)
+                                .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
                             RotationTarget.entries.forEach { target ->
-                                TextButton(
-                                    text = stringResource(target.labelRes),
-                                    enabled = !saving,
-                                    onClick = { onApplyNow(draft, target) },
-                                    modifier = Modifier.weight(1f),
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(
+                                            if (saving) Color.Transparent
+                                            else MiuixTheme.colorScheme.surfaceContainerHighest,
+                                        )
+                                        .clickable(enabled = !saving) { onApplyNow(draft, target) }
+                                        .padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = stringResource(target.labelRes),
+                                        fontSize = 13.sp,
+                                        maxLines = 1,
+                                        color = if (saving) {
+                                            MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                        } else {
+                                            MiuixTheme.colorScheme.onSurface
+                                        },
+                                    )
+                                }
                             }
                         }
                     }

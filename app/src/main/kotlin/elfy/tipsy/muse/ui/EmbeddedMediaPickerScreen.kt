@@ -69,7 +69,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -123,13 +122,14 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.ArrowDown
 import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Filter
 import top.yukonga.miuix.kmp.icon.symbol.GridView
 import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.PageDown
+import top.yukonga.miuix.kmp.icon.symbol.PageUp
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -624,14 +624,14 @@ fun EmbeddedMediaPickerScreen(
                                             bottomEnd = 8.dp
                                         )
                                     )
-                                    .background(MiuixTheme.colorScheme.secondaryContainer)
+                                    .background(MiuixTheme.colorScheme.surfaceContainerHighest)
                                     .clickable { isSearching = true },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
                                     contentDescription = stringResource(R.string.picker_search),
-                                    tint = MiuixTheme.colorScheme.onSecondaryContainer,
+                                    tint = MiuixTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -662,22 +662,23 @@ fun EmbeddedMediaPickerScreen(
                 }
             }
         }
+
+        // OverlayBottomSheet must live inside Scaffold so it binds to MiuixPopupHost.
+        MiuixGridColumnSheet(
+            show = showColumnSheet,
+            currentColumns = columnCount,
+            onSelectColumns = { columnCount = it },
+            onDismiss = { showColumnSheet = false }
+        )
+
+        MiuixSortAndGroupSheet(
+            show = showSortGroupSheet,
+            displayOptions = displayOptions,
+            onOrderChange = { displayOptions = displayOptions.copy(order = it) },
+            onGroupingChange = { displayOptions = displayOptions.copy(grouping = it) },
+            onDismiss = { showSortGroupSheet = false }
+        )
     }
-
-    MiuixGridColumnSheet(
-        show = showColumnSheet,
-        currentColumns = columnCount,
-        onSelectColumns = { columnCount = it },
-        onDismiss = { showColumnSheet = false }
-    )
-
-    MiuixSortAndGroupSheet(
-        show = showSortGroupSheet,
-        displayOptions = displayOptions,
-        onOrderChange = { displayOptions = displayOptions.copy(order = it) },
-        onGroupingChange = { displayOptions = displayOptions.copy(grouping = it) },
-        onDismiss = { showSortGroupSheet = false }
-    )
 
     val currentPreview = previewMedia
     if (currentPreview != null && flatMedia.isNotEmpty()) {
@@ -718,11 +719,6 @@ private fun MiuixAlbumRow(
             ) + albums
         }
     }
-    val rotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(240)
-    )
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -755,15 +751,23 @@ private fun MiuixAlbumRow(
             onClick = { expanded = !expanded },
             modifier = Modifier.padding(end = 4.dp)
         ) {
-            Icon(
-                painter = rememberSymbolPainter(MiuixIcons.Symbol.ArrowDown),
-                contentDescription = stringResource(
-                    if (expanded) R.string.picker_collapse_albums else R.string.picker_expand_albums
-                ),
-                modifier = Modifier
-                    .size(20.dp)
-                    .rotate(rotation)
-            )
+            AnimatedContent(
+                targetState = expanded,
+                transitionSpec = {
+                    (fadeIn(tween(140)) + scaleIn(initialScale = 0.85f)) togetherWith
+                        (fadeOut(tween(120)) + scaleOut(targetScale = 0.85f))
+                }
+            ) { isExpanded ->
+                Icon(
+                    painter = rememberSymbolPainter(
+                        if (isExpanded) MiuixIcons.Symbol.PageUp else MiuixIcons.Symbol.PageDown
+                    ),
+                    contentDescription = stringResource(
+                        if (isExpanded) R.string.picker_collapse_albums else R.string.picker_expand_albums
+                    ),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     }
 }
