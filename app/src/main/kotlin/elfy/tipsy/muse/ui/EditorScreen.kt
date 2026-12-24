@@ -114,7 +114,7 @@ fun EditorScreen(
     val backdrop = rememberLayerBackdrop()
     val listState = rememberLazyListState()
     val isScrolled by remember(listState) { derivedStateOf { listState.canScrollBackward } }
-    val compactSubtitle = remember(draft.displayName) { ellipsizeMiddle(draft.displayName, 26) }
+    val compactSubtitle = remember(draft.displayName) { ellipsizeMiddle(draft.displayName, 20) }
 
     Scaffold(
         topBar = {

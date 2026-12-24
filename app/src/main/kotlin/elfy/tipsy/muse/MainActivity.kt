@@ -44,6 +44,7 @@ import elfy.tipsy.muse.ui.EmbeddedMediaPickerScreen
 import elfy.tipsy.muse.ui.LibraryScreen
 import elfy.tipsy.muse.ui.RotationScreen
 import elfy.tipsy.muse.ui.SettingsScreen
+import elfy.tipsy.muse.ui.applyMonochromeColors
 import elfy.tipsy.muse.ui.tipsyMuseTextStyles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -100,7 +101,7 @@ class MainActivity : ComponentActivity() {
             val themeController = remember(isDark) {
                 ThemeController(
                     colorSchemeMode = ColorSchemeMode.MonetSystem,
-                    keyColor = Color.Black,
+                    keyColor = Color(0xFF808080),
                     paletteStyle = ThemePaletteStyle.Monochrome,
                     isDark = isDark,
                 )
@@ -110,7 +111,16 @@ class MainActivity : ComponentActivity() {
                 controller = themeController,
                 textStyles = textStyles,
             ) {
-                TipsyMuseRoot()
+                val baseColors = themeController.currentColors()
+                val adaptedColors = remember(baseColors.surface, baseColors.background, isDark) {
+                    applyMonochromeColors(base = baseColors, isDark = isDark)
+                }
+                MiuixTheme(
+                    colors = adaptedColors,
+                    textStyles = textStyles,
+                ) {
+                    TipsyMuseRoot()
+                }
             }
         }
     }

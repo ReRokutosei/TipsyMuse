@@ -7,7 +7,7 @@ Lightweight personal Android wallpaper adapter and rotation app for Xiaomi Hyper
 - **Project root**: `/home/vanitas/repo/TipsyMuse`
 - **Package / Application ID**: `elfy.tipsy.muse`
 - **SDK**: `compileSdk = 37.2`, `minSdk = 37`, `targetSdk = 37`, `abiFilters = ["arm64-v8a"]`
-- **UI**: Local composite build `includeBuild("../miuix")` (`miuix-ui`, `miuix-preference`, `miuix-glass`, `miuix-icons-symbol`); hardcoded `ColorSchemeMode.MonetSystem` + `keyColor = Color.Black` + `ThemePaletteStyle.Monochrome` following system dark mode (no UI toggle)
+- **UI**: Local composite build `includeBuild("../miuix")` (`miuix-ui`, `miuix-preference`, `miuix-glass`, `miuix-icons-symbol`); fixed grayscale Monochrome palette (`applyMonochromeColors`, aligned with MarchOfTime) following system dark mode (no UI toggle)
 - **Media picker core**: Vendored module `:t8rin:embedded-picker-core` (`t8rin/embedded-picker-core/`, Apache-2.0, derived from ImageToolbox/Chimera; zero M3/AppCompat/Coil)
 - **Gradle**: `9.9.4`, AGP `9.5.3`, Kotlin `2.5.0`, JVM toolchain `25` (bytecode target `21`)
 - **Build command**:
