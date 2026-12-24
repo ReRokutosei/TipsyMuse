@@ -93,8 +93,17 @@
     <string name="interval_1h">1 h</string>
     <string name="interval_3h">3 h</string>
     <string name="interval_1d">1 d</string>
-    <string name="interval_screen_off">Screen off</string>
-    <string name="interval_unlock">Unlock</string>
+    <string name="interval_screen_off">On screen off</string>
+    <string name="interval_unlock">On unlock</string>
+    <string name="interval_desc_5m">Every 5 minutes</string>
+    <string name="interval_desc_15m">Every 15 minutes</string>
+    <string name="interval_desc_30m">Every 30 minutes</string>
+    <string name="interval_desc_1h">Every 1 hour</string>
+    <string name="interval_desc_3h">Every 3 hours</string>
+    <string name="interval_desc_1d">Every day</string>
+    <string name="interval_desc_screen_off">Change on screen off</string>
+    <string name="interval_desc_unlock">Change on unlock</string>
+    <string name="rotation_request_exact_alarm">Allow exact alarm</string>
 
     <!-- Auto framing reasons -->
     <string name="reason_policy_pad">Default pad</string>

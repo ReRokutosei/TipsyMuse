@@ -14,8 +14,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -25,11 +28,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import elfy.tipsy.muse.R
 import elfy.tipsy.muse.model.AppSettings
 import elfy.tipsy.muse.model.RotationInterval
 import elfy.tipsy.muse.model.RotationTarget
 import elfy.tipsy.muse.model.WallRecipe
+import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Slider
@@ -55,8 +61,24 @@ fun RotationScreen(
     val am = remember { context.getSystemService(AlarmManager::class.java) }
     val pm = remember { context.getSystemService(PowerManager::class.java) }
     val enabledCount = walls.count { it.enabled }
-    val exactAlarm = am.canScheduleExactAlarms()
-    val ignoreDoze = pm.isIgnoringBatteryOptimizations(context.packageName)
+    var exactAlarm by remember { mutableStateOf(am.canScheduleExactAlarms()) }
+    var ignoreDoze by remember { mutableStateOf(pm.isIgnoringBatteryOptimizations(context.packageName)) }
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        exactAlarm = am.canScheduleExactAlarms()
+        ignoreDoze = pm.isIgnoringBatteryOptimizations(context.packageName)
+        nowMs = System.currentTimeMillis()
+    }
+
+    LaunchedEffect(settings.rotationEnabled, settings.interval, settings.nextRotationAt) {
+        if (settings.rotationEnabled && settings.interval.isTimed && settings.nextRotationAt > 0L) {
+            while (true) {
+                nowMs = System.currentTimeMillis()
+                delay(1_000L)
+            }
+        }
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -106,7 +128,7 @@ fun RotationScreen(
                             Text(
                                 text = stringResource(
                                     R.string.rotation_next,
-                                    formatCountdown(context, settings.nextRotationAt),
+                                    formatCountdown(context, settings.nextRotationAt, nowMs),
                                 ),
                                 fontSize = 12.sp,
                                 color = MiuixTheme.colorScheme.primary,
@@ -198,7 +220,7 @@ fun RotationScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Text(
-                        text = stringResource(activeInterval.labelRes),
+                        text = stringResource(intervalDescRes(activeInterval)),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MiuixTheme.colorScheme.primary,
@@ -254,24 +276,56 @@ fun RotationScreen(
                             else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                     }
-                    if (!ignoreDoze) {
-                        TextButton(
-                            text = stringResource(R.string.rotation_request_doze),
-                            onClick = {
-                                try {
-                                    context.startActivity(
-                                        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                                            data = Uri.parse("package:${context.packageName}")
-                                        },
-                                    )
-                                } catch (_: Throwable) {
-                                }
-                            },
+                    if (!exactAlarm || !ignoreDoze) {
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                        )
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            TextButton(
+                                text = stringResource(R.string.rotation_request_exact_alarm),
+                                enabled = !exactAlarm,
+                                onClick = {
+                                    try {
+                                        context.startActivity(
+                                            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                                                data = Uri.parse("package:${context.packageName}")
+                                            },
+                                        )
+                                    } catch (_: Throwable) {
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(
+                                text = stringResource(R.string.rotation_request_doze),
+                                enabled = !ignoreDoze,
+                                onClick = {
+                                    try {
+                                        context.startActivity(
+                                            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                                data = Uri.parse("package:${context.packageName}")
+                                            },
+                                        )
+                                    } catch (_: Throwable) {
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                 }
             }
         }
     }
+}
+
+private fun intervalDescRes(interval: RotationInterval): Int = when (interval) {
+    RotationInterval.MIN_5 -> R.string.interval_desc_5m
+    RotationInterval.MIN_15 -> R.string.interval_desc_15m
+    RotationInterval.MIN_30 -> R.string.interval_desc_30m
+    RotationInterval.HOUR_1 -> R.string.interval_desc_1h
+    RotationInterval.HOUR_3 -> R.string.interval_desc_3h
+    RotationInterval.DAY_1 -> R.string.interval_desc_1d
+    RotationInterval.SCREEN_OFF -> R.string.interval_desc_screen_off
+    RotationInterval.UNLOCK -> R.string.interval_desc_unlock
 }

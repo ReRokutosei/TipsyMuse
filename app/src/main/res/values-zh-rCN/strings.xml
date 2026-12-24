@@ -93,8 +93,17 @@
     <string name="interval_1h">1 h</string>
     <string name="interval_3h">3 h</string>
     <string name="interval_1d">1 d</string>
-    <string name="interval_screen_off">熄屏</string>
-    <string name="interval_unlock">解锁</string>
+    <string name="interval_screen_off">熄屏时</string>
+    <string name="interval_unlock">解锁时</string>
+    <string name="interval_desc_5m">每 5 分钟更换</string>
+    <string name="interval_desc_15m">每 15 分钟更换</string>
+    <string name="interval_desc_30m">每 30 分钟更换</string>
+    <string name="interval_desc_1h">每 1 小时更换</string>
+    <string name="interval_desc_3h">每 3 小时更换</string>
+    <string name="interval_desc_1d">每天更换</string>
+    <string name="interval_desc_screen_off">熄屏时更换</string>
+    <string name="interval_desc_unlock">解锁时更换</string>
+    <string name="rotation_request_exact_alarm">允许精确闹钟</string>
 
     <!-- Auto framing reasons -->
     <string name="reason_policy_pad">默认留边</string>

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -416,28 +417,29 @@ private fun CarouselLibraryDeck(
             )
         }
 
-        // Horizontal stacked card deck filling vertical space with tactile side-card fan.
+        // Horizontal stacked card deck sized from height first so rounded corners & badges never clip.
         HorizontalPager(
             state = pagerState,
-            contentPadding = PaddingValues(horizontal = 52.dp),
-            pageSpacing = (-44).dp,
+            contentPadding = PaddingValues(horizontal = 56.dp),
+            pageSpacing = (-36).dp,
             beyondViewportPageCount = 2,
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f),
+                .weight(1f)
+                .padding(vertical = 8.dp),
         ) { page ->
             val wall = walls[page]
             val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
             val absOffset = abs(pageOffset).coerceIn(0f, 2f)
             val scale = lerp(0.84f, 1f, 1f - absOffset.coerceIn(0f, 1f))
-            val alpha = lerp(0.66f, 1f, 1f - absOffset.coerceIn(0f, 1f))
+            val alpha = lerp(0.68f, 1f, 1f - absOffset.coerceIn(0f, 1f))
             val rotation = (-pageOffset * 3.5f).coerceIn(-6f, 6f)
             val translateX = -pageOffset * 18f
             val isSelected = wall.id in selectedIds
             val isCurrent = wall.id == lastWallId
 
             val thumb = rememberFileBitmap(wall.renderedPath, wall.renderVersion, maxEdge = 960)
-            val shape = RoundedCornerShape(12.dp)
+            val shape = RoundedCornerShape(14.dp)
 
             Box(
                 modifier = Modifier
@@ -454,8 +456,8 @@ private fun CarouselLibraryDeck(
             ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(0.86f)
-                        .aspectRatio(phoneAspect)
+                        .fillMaxHeight(0.92f)
+                        .aspectRatio(phoneAspect, matchHeightConstraintsFirst = true)
                         .clip(shape)
                         .then(
                             if (isSelected) {
@@ -463,7 +465,7 @@ private fun CarouselLibraryDeck(
                             } else {
                                 Modifier.border(
                                     1.2.dp,
-                                    Color.White.copy(alpha = 0.22f),
+                                    Color.White.copy(alpha = 0.24f),
                                     shape,
                                 )
                             },

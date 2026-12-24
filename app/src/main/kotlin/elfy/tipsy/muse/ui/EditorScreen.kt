@@ -215,14 +215,14 @@ fun EditorScreen(
                             label = { stringResource(it.labelRes) },
                             onSelect = { draft = draft.copy(fitMode = it) },
                         )
-                        SegmentedChoiceRow(
-                            items = BackdropStyle.entries,
-                            selected = draft.backdropStyle,
-                            label = { stringResource(it.labelRes) },
-                            onSelect = { draft = draft.copy(backdropStyle = it) },
-                        )
 
                         if (draft.fitMode == FitMode.PAD) {
+                            SegmentedChoiceRow(
+                                items = BackdropStyle.entries,
+                                selected = draft.backdropStyle,
+                                label = { stringResource(it.labelRes) },
+                                onSelect = { draft = draft.copy(backdropStyle = it) },
+                            )
                             SliderRow(
                                 title = stringResource(R.string.editor_scale),
                                 valueText = "${(draft.contentScale * 100).roundToInt()}%",
@@ -236,6 +236,29 @@ fun EditorScreen(
                                 value = draft.padOffsetY,
                                 valueRange = -1f..1f,
                                 onValueChange = { draft = draft.copy(padOffsetY = it) },
+                            )
+                            if (draft.backdropStyle == BackdropStyle.BLUR_SCRIM) {
+                                SliderRow(
+                                    title = stringResource(R.string.editor_blur),
+                                    valueText = "${(draft.blurRadius * 100).roundToInt()}%",
+                                    value = draft.blurRadius,
+                                    valueRange = 0.1f..1f,
+                                    onValueChange = { draft = draft.copy(blurRadius = it) },
+                                )
+                                SliderRow(
+                                    title = stringResource(R.string.editor_scrim),
+                                    valueText = "${(draft.scrimAlpha * 100).roundToInt()}%",
+                                    value = draft.scrimAlpha,
+                                    valueRange = 0.08f..0.72f,
+                                    onValueChange = { draft = draft.copy(scrimAlpha = it) },
+                                )
+                            }
+                            SliderRow(
+                                title = stringResource(R.string.editor_desaturate),
+                                valueText = "${(draft.desaturateAmount * 100).roundToInt()}%",
+                                value = draft.desaturateAmount,
+                                valueRange = 0f..0.80f,
+                                onValueChange = { draft = draft.copy(desaturateAmount = it) },
                             )
                         } else {
                             SliderRow(
@@ -253,31 +276,6 @@ fun EditorScreen(
                                 onValueChange = { draft = draft.copy(cropOffsetY = it) },
                             )
                         }
-
-                        if (draft.backdropStyle == BackdropStyle.BLUR_SCRIM) {
-                            SliderRow(
-                                title = stringResource(R.string.editor_blur),
-                                valueText = "${(draft.blurRadius * 100).roundToInt()}%",
-                                value = draft.blurRadius,
-                                valueRange = 0.1f..1f,
-                                onValueChange = { draft = draft.copy(blurRadius = it) },
-                            )
-                            SliderRow(
-                                title = stringResource(R.string.editor_scrim),
-                                valueText = "${(draft.scrimAlpha * 100).roundToInt()}%",
-                                value = draft.scrimAlpha,
-                                valueRange = 0.08f..0.72f,
-                                onValueChange = { draft = draft.copy(scrimAlpha = it) },
-                            )
-                        }
-
-                        SliderRow(
-                            title = stringResource(R.string.editor_desaturate),
-                            valueText = "${(draft.desaturateAmount * 100).roundToInt()}%",
-                            value = draft.desaturateAmount,
-                            valueRange = 0f..0.80f,
-                            onValueChange = { draft = draft.copy(desaturateAmount = it) },
-                        )
                     }
                 }
             }
@@ -285,11 +283,13 @@ fun EditorScreen(
             item {
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column {
-                        SwitchPreference(
-                            checked = draft.seamSoften,
-                            onCheckedChange = { draft = draft.copy(seamSoften = it) },
-                            title = stringResource(R.string.editor_seam_soften),
-                        )
+                        if (draft.fitMode == FitMode.PAD) {
+                            SwitchPreference(
+                                checked = draft.seamSoften,
+                                onCheckedChange = { draft = draft.copy(seamSoften = it) },
+                                title = stringResource(R.string.editor_seam_soften),
+                            )
+                        }
                         SwitchPreference(
                             checked = showClockOverlay,
                             onCheckedChange = { showClockOverlay = it },

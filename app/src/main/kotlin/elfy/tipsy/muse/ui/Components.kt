@@ -1,7 +1,9 @@
 package elfy.tipsy.muse.ui
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.util.LruCache
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,11 +38,31 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.max
 
+private object FileBitmapCache {
+    private const val MAX_CACHE_KB = 32 * 1024 // 32 MiB
+    private val cache = object : LruCache<String, Bitmap>(MAX_CACHE_KB) {
+        override fun sizeOf(key: String, value: Bitmap): Int {
+            return (value.allocationByteCount / 1024).coerceAtLeast(1)
+        }
+    }
+    val dispatcher = Dispatchers.IO.limitedParallelism(4)
+
+    fun get(key: String): Bitmap? = cache.get(key)
+    fun put(key: String, bitmap: Bitmap) {
+        cache.put(key, bitmap)
+    }
+}
+
 @Composable
 fun rememberFileBitmap(path: String, version: Int, maxEdge: Int = 520): ImageBitmap? {
-    var bitmap by remember(path, version) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(path, version) {
-        bitmap = withContext(Dispatchers.IO) {
+    val cacheKey = remember(path, version, maxEdge) { "$path:$version:$maxEdge" }
+    var bitmap by remember(cacheKey) {
+        mutableStateOf(FileBitmapCache.get(cacheKey)?.asImageBitmap())
+    }
+    LaunchedEffect(cacheKey) {
+        if (bitmap != null) return@LaunchedEffect
+        bitmap = withContext(FileBitmapCache.dispatcher) {
+            FileBitmapCache.get(cacheKey)?.let { return@withContext it.asImageBitmap() }
             val file = File(path)
             if (!file.exists()) return@withContext null
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -49,7 +71,9 @@ fun rememberFileBitmap(path: String, version: Int, maxEdge: Int = 520): ImageBit
             var sample = 1
             while (origMax / (sample * 2) >= maxEdge) sample *= 2
             val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-            BitmapFactory.decodeFile(path, opts)?.asImageBitmap()
+            val decoded = BitmapFactory.decodeFile(path, opts) ?: return@withContext null
+            FileBitmapCache.put(cacheKey, decoded)
+            decoded.asImageBitmap()
         }
     }
     return bitmap
@@ -103,9 +127,13 @@ fun formatTimeShort(context: Context, timestamp: Long): String {
     return SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(timestamp))
 }
 
-fun formatCountdown(context: Context, nextAt: Long): String {
+fun formatCountdown(
+    context: Context,
+    nextAt: Long,
+    nowMs: Long = System.currentTimeMillis(),
+): String {
     if (nextAt <= 0L) return context.getString(R.string.rotation_none)
-    val diffSec = ((nextAt - System.currentTimeMillis()) / 1000L).coerceAtLeast(0L)
+    val diffSec = ((nextAt - nowMs) / 1000L).coerceAtLeast(0L)
     val h = diffSec / 3600L
     val m = (diffSec % 3600L) / 60L
     val s = diffSec % 60L
