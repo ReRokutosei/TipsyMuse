@@ -5,6 +5,11 @@ import android.content.Intent
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -56,6 +61,7 @@ fun RotationScreen(
     onToggleRotation: (Boolean) -> Unit,
     onToggleShuffle: (Boolean) -> Unit,
     onSelectTarget: (RotationTarget) -> Unit,
+    onToggleSeparateTargets: (Boolean) -> Unit,
     onSelectInterval: (RotationInterval) -> Unit,
     onRotateNow: (Boolean) -> Unit,
 ) {
@@ -188,13 +194,30 @@ fun RotationScreen(
         item { SmallTitle(stringResource(R.string.rotation_section_target)) }
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(12.dp)) {
+                Column {
                     SegmentedChoiceRow(
                         items = RotationTarget.entries,
                         selected = settings.target,
                         label = { stringResource(it.labelRes) },
                         onSelect = onSelectTarget,
+                        modifier = Modifier.padding(
+                            start = 12.dp,
+                            end = 12.dp,
+                            top = 12.dp,
+                            bottom = if (settings.target == RotationTarget.BOTH) 4.dp else 12.dp,
+                        ),
                     )
+                    AnimatedVisibility(
+                        visible = settings.target == RotationTarget.BOTH,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut(),
+                    ) {
+                        SwitchPreference(
+                            checked = settings.separateTargets,
+                            onCheckedChange = onToggleSeparateTargets,
+                            title = stringResource(R.string.rotation_separate_targets),
+                        )
+                    }
                 }
             }
         }

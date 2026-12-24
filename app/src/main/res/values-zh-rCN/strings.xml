@@ -142,6 +142,7 @@
     <string name="rotation_section_status">状态</string>
     <string name="rotation_section_rules">规则</string>
     <string name="rotation_section_target">目标</string>
+    <string name="rotation_separate_targets">桌面与锁屏独立抽取</string>
     <string name="rotation_section_interval">频率</string>
     <string name="rotation_section_system">后台保活</string>
     <string name="rotation_on">运行中</string>

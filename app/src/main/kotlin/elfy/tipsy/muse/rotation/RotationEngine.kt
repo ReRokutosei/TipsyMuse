@@ -33,6 +33,8 @@ import kotlin.random.Random
 private val rotationExecutor = Executors.newSingleThreadExecutor()
 
 object RotationEngine {
+    private const val SPLIT_APPLY_GUARD_MS = 150L
+
     fun applyRecipe(
         context: Context,
         recipe: WallRecipe,
@@ -55,7 +57,14 @@ object RotationEngine {
             val now = System.currentTimeMillis()
             val latest = repo.walls.value.firstOrNull { it.id == recipe.id } ?: recipe
             repo.updateWall(latest.copy(lastShownAt = now))
-            repo.updateSettings { it.copy(lastWallId = recipe.id, lastRotatedAt = now) }
+            repo.updateSettings { prev ->
+                prev.copy(
+                    lastWallId = recipe.id,
+                    lastSystemWallId = if (target == RotationTarget.SYSTEM || target == RotationTarget.BOTH) recipe.id else prev.lastSystemWallId,
+                    lastLockWallId = if (target == RotationTarget.LOCK || target == RotationTarget.BOTH) recipe.id else prev.lastLockWallId,
+                    lastRotatedAt = now,
+                )
+            }
             repo.log("Applied [$source -> ${target.name}] ${recipe.displayName} id=$returnedId")
             true
         } catch (t: Throwable) {
@@ -72,7 +81,34 @@ object RotationEngine {
             return false
         }
         val settings = repo.settings.value
-        val next = pickWall(enabled, settings.lastWallId, settings.shuffle, forward)
+        if (settings.target == RotationTarget.BOTH && settings.separateTargets) {
+            val nextSystem = pickWall(
+                pool = enabled,
+                lastId = settings.lastSystemWallId ?: settings.lastWallId,
+                shuffle = settings.shuffle,
+                forward = forward,
+            )
+            val nextLock = pickWall(
+                pool = enabled,
+                lastId = settings.lastLockWallId ?: settings.lastWallId,
+                shuffle = settings.shuffle,
+                forward = forward,
+            )
+            val okSystem = applyRecipe(context, nextSystem, RotationTarget.SYSTEM, source)
+            try {
+                Thread.sleep(SPLIT_APPLY_GUARD_MS)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
+            val okLock = applyRecipe(context, nextLock, RotationTarget.LOCK, source)
+            return okSystem && okLock
+        }
+        val lastId = when (settings.target) {
+            RotationTarget.SYSTEM -> settings.lastSystemWallId ?: settings.lastWallId
+            RotationTarget.LOCK -> settings.lastLockWallId ?: settings.lastWallId
+            RotationTarget.BOTH -> settings.lastWallId
+        }
+        val next = pickWall(enabled, lastId, settings.shuffle, forward)
         return applyRecipe(context, next, settings.target, source)
     }
 

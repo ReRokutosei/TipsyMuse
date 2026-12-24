@@ -142,6 +142,7 @@
     <string name="rotation_section_status">Status</string>
     <string name="rotation_section_rules">Rules</string>
     <string name="rotation_section_target">Target</string>
+    <string name="rotation_separate_targets">Pick home and lock separately</string>
     <string name="rotation_section_interval">Interval</string>
     <string name="rotation_section_system">Battery</string>
     <string name="rotation_on">Active</string>

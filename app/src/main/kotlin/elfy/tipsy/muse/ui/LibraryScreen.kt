@@ -71,7 +71,7 @@ import kotlin.math.abs
 @Composable
 fun LibraryScreen(
     walls: List<WallRecipe>,
-    lastWallId: String?,
+    currentWallIds: Set<String>,
     layoutMode: LibraryLayoutMode,
     selectedIds: Set<String>,
     selectionMode: Boolean,
@@ -140,7 +140,7 @@ fun LibraryScreen(
             LibraryLayoutMode.WATERFALL -> {
                 WaterfallLibraryGrid(
                     walls = walls,
-                    lastWallId = lastWallId,
+                    currentWallIds = currentWallIds,
                     selectedIds = selectedIds,
                     selectionMode = selectionMode,
                     importingText = importingText,
@@ -158,7 +158,7 @@ fun LibraryScreen(
                 LaunchedEffect(Unit) { onScrolledChanged(false) }
                 CarouselLibraryDeck(
                     walls = walls,
-                    lastWallId = lastWallId,
+                    currentWallIds = currentWallIds,
                     selectedIds = selectedIds,
                     selectionMode = selectionMode,
                     phoneAspect = phoneAspect,
@@ -216,7 +216,7 @@ private fun LibraryHeaderCard(
 @Composable
 private fun WaterfallLibraryGrid(
     walls: List<WallRecipe>,
-    lastWallId: String?,
+    currentWallIds: Set<String>,
     selectedIds: Set<String>,
     selectionMode: Boolean,
     importingText: String?,
@@ -259,7 +259,7 @@ private fun WaterfallLibraryGrid(
             val isSelected = wall.id in selectedIds
             WaterfallWallTile(
                 wall = wall,
-                isCurrent = wall.id == lastWallId,
+                isCurrent = wall.id in currentWallIds,
                 selectionMode = selectionMode,
                 isSelected = isSelected,
                 onClick = {
@@ -406,7 +406,7 @@ private fun WaterfallWallTile(
 @Composable
 private fun CarouselLibraryDeck(
     walls: List<WallRecipe>,
-    lastWallId: String?,
+    currentWallIds: Set<String>,
     selectedIds: Set<String>,
     selectionMode: Boolean,
     phoneAspect: Float,
@@ -476,7 +476,7 @@ private fun CarouselLibraryDeck(
             val rotation = (-pageOffset * 3.5f).coerceIn(-6f, 6f)
             val translateX = -pageOffset * 18f
             val isSelected = wall.id in selectedIds
-            val isCurrent = wall.id == lastWallId
+            val isCurrent = wall.id in currentWallIds
 
             val thumb = rememberFileBitmap(wall.renderedPath, wall.renderVersion, maxEdge = 960)
             val shape = RoundedCornerShape(14.dp)

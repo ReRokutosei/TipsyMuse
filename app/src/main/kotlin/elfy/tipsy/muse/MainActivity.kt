@@ -39,6 +39,7 @@ import elfy.tipsy.muse.engine.ImageStore
 import elfy.tipsy.muse.engine.WallpaperRenderer
 import elfy.tipsy.muse.model.LibraryLayoutMode
 import elfy.tipsy.muse.model.PickerMode
+import elfy.tipsy.muse.model.RotationTarget
 import elfy.tipsy.muse.rotation.RotationEngine
 import elfy.tipsy.muse.rotation.RotationScheduler
 import elfy.tipsy.muse.ui.EditorScreen
@@ -403,7 +404,28 @@ private fun TipsyMuseRoot() {
             when (activeTab) {
                 MainTab.LIBRARY -> LibraryScreen(
                     walls = walls,
-                    lastWallId = settings.lastWallId,
+                    currentWallIds = remember(
+                        settings.target,
+                        settings.separateTargets,
+                        settings.lastWallId,
+                        settings.lastSystemWallId,
+                        settings.lastLockWallId,
+                    ) {
+                        if (settings.target == RotationTarget.BOTH && settings.separateTargets) {
+                            setOfNotNull(
+                                settings.lastSystemWallId ?: settings.lastWallId,
+                                settings.lastLockWallId ?: settings.lastWallId,
+                            )
+                        } else {
+                            setOfNotNull(
+                                when (settings.target) {
+                                    RotationTarget.SYSTEM -> settings.lastSystemWallId ?: settings.lastWallId
+                                    RotationTarget.LOCK -> settings.lastLockWallId ?: settings.lastWallId
+                                    RotationTarget.BOTH -> settings.lastWallId
+                                },
+                            )
+                        }
+                    },
                     layoutMode = settings.libraryLayoutMode,
                     selectedIds = selectedIds,
                     selectionMode = selectionMode,
@@ -461,6 +483,10 @@ private fun TipsyMuseRoot() {
                     onSelectTarget = { target ->
                         repo.updateSettings { it.copy(target = target) }
                         repo.log("Target -> ${target.name}")
+                    },
+                    onToggleSeparateTargets = { separate ->
+                        repo.updateSettings { it.copy(separateTargets = separate) }
+                        repo.log("Separate targets=$separate")
                     },
                     onSelectInterval = { interval ->
                         repo.updateSettings { it.copy(interval = interval) }
