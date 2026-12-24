@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -27,7 +29,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import elfy.tipsy.muse.R
@@ -51,6 +52,7 @@ fun RotationScreen(
     settings: AppSettings,
     walls: List<WallRecipe>,
     topPadding: PaddingValues,
+    onScrolledChanged: (Boolean) -> Unit = {},
     onToggleRotation: (Boolean) -> Unit,
     onToggleShuffle: (Boolean) -> Unit,
     onSelectTarget: (RotationTarget) -> Unit,
@@ -58,6 +60,10 @@ fun RotationScreen(
     onRotateNow: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
+    val listState = rememberLazyListState()
+    val isScrolled by remember(listState) { derivedStateOf { listState.canScrollBackward } }
+    LaunchedEffect(isScrolled) { onScrolledChanged(isScrolled) }
+
     val am = remember { context.getSystemService(AlarmManager::class.java) }
     val pm = remember { context.getSystemService(PowerManager::class.java) }
     val enabledCount = walls.count { it.enabled }
@@ -81,6 +87,7 @@ fun RotationScreen(
     }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 12.dp),
@@ -100,15 +107,16 @@ fun RotationScreen(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = stringResource(if (settings.rotationEnabled) R.string.rotation_on else R.string.rotation_off),
-                            fontSize = 16.sp,
+                            style = MiuixTheme.textStyles.headline1,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
                             text = stringResource(R.string.rotation_queue, enabledCount),
-                            fontSize = 13.sp,
+                            style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                     }
@@ -121,7 +129,7 @@ fun RotationScreen(
                                 R.string.rotation_last,
                                 formatTimeShort(context, settings.lastRotatedAt),
                             ),
-                            fontSize = 12.sp,
+                            style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                         if (settings.rotationEnabled && settings.interval.isTimed) {
@@ -130,7 +138,7 @@ fun RotationScreen(
                                     R.string.rotation_next,
                                     formatCountdown(context, settings.nextRotationAt, nowMs),
                                 ),
-                                fontSize = 12.sp,
+                                style = MiuixTheme.textStyles.footnote1,
                                 color = MiuixTheme.colorScheme.primary,
                             )
                         }
@@ -221,7 +229,7 @@ fun RotationScreen(
                     )
                     Text(
                         text = stringResource(intervalDescRes(activeInterval)),
-                        fontSize = 15.sp,
+                        style = MiuixTheme.textStyles.headline1,
                         fontWeight = FontWeight.SemiBold,
                         color = MiuixTheme.colorScheme.primary,
                         modifier = Modifier.align(Alignment.CenterHorizontally),
@@ -232,12 +240,12 @@ fun RotationScreen(
                     ) {
                         Text(
                             text = stringResource(intervals.first().labelRes),
-                            fontSize = 11.sp,
+                            style = MiuixTheme.textStyles.footnote2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                         Text(
                             text = stringResource(intervals.last().labelRes),
-                            fontSize = 11.sp,
+                            style = MiuixTheme.textStyles.footnote2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                     }
@@ -255,11 +263,16 @@ fun RotationScreen(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(stringResource(R.string.rotation_exact_alarm), fontSize = 13.sp)
+                        Text(
+                            text = stringResource(R.string.rotation_exact_alarm),
+                            style = MiuixTheme.textStyles.body1,
+                            fontWeight = FontWeight.Medium,
+                        )
                         Text(
                             text = stringResource(if (exactAlarm) R.string.rotation_state_ok else R.string.rotation_state_off),
-                            fontSize = 12.sp,
+                            style = MiuixTheme.textStyles.footnote1,
                             color = if (exactAlarm) MiuixTheme.colorScheme.primary
                             else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
@@ -267,11 +280,16 @@ fun RotationScreen(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(stringResource(R.string.rotation_doze), fontSize = 13.sp)
+                        Text(
+                            text = stringResource(R.string.rotation_doze),
+                            style = MiuixTheme.textStyles.body1,
+                            fontWeight = FontWeight.Medium,
+                        )
                         Text(
                             text = stringResource(if (ignoreDoze) R.string.rotation_state_ok else R.string.rotation_state_off),
-                            fontSize = 12.sp,
+                            style = MiuixTheme.textStyles.footnote1,
                             color = if (ignoreDoze) MiuixTheme.colorScheme.primary
                             else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
@@ -284,6 +302,8 @@ fun RotationScreen(
                             TextButton(
                                 text = stringResource(R.string.rotation_request_exact_alarm),
                                 enabled = !exactAlarm,
+                                textStyle = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                insideMargin = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                                 onClick = {
                                     try {
                                         context.startActivity(
@@ -299,6 +319,8 @@ fun RotationScreen(
                             TextButton(
                                 text = stringResource(R.string.rotation_request_doze),
                                 enabled = !ignoreDoze,
+                                textStyle = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                insideMargin = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                                 onClick = {
                                     try {
                                         context.startActivity(

@@ -19,10 +19,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,13 +52,15 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.icon.symbol.Delete
@@ -107,26 +111,35 @@ fun EditorScreen(
         previewBitmap = rendered.asImageBitmap()
     }
 
+    val backdrop = rememberLayerBackdrop()
+    val listState = rememberLazyListState()
+    val isScrolled by remember(listState) { derivedStateOf { listState.canScrollBackward } }
+    val compactSubtitle = remember(draft.displayName) { ellipsizeMiddle(draft.displayName, 26) }
+
     Scaffold(
         topBar = {
-            SmallTopAppBar(
+            GlassTopAppBar(
                 title = stringResource(R.string.editor_title),
-                subtitle = draft.displayName,
+                subtitle = compactSubtitle,
+                expandable = false,
+                progressiveBlur = true,
+                backdrop = backdrop,
+                isContentScrolled = isScrolled,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    GlassIconButton(onClick = onBack) {
                         Icon(
                             painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
                             contentDescription = stringResource(R.string.action_back),
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(22.dp),
                         )
                     }
                 },
                 actions = {
-                    IconButton(onClick = { onDelete(draft) }) {
+                    GlassIconButton(onClick = { onDelete(draft) }) {
                         Icon(
                             painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
                             contentDescription = stringResource(R.string.action_delete),
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(22.dp),
                         )
                     }
                 },
@@ -134,8 +147,11 @@ fun EditorScreen(
         },
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
+                .layerBackdrop(backdrop)
+                .background(MiuixTheme.colorScheme.surface)
                 .padding(horizontal = 12.dp),
             contentPadding = PaddingValues(
                 top = padding.calculateTopPadding() + 8.dp,
@@ -188,14 +204,14 @@ fun EditorScreen(
                     if (draft.autoReason.isNotBlank()) {
                         Text(
                             text = draft.autoReason,
-                            fontSize = 12.sp,
+                            style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                     }
                     if (statusMessage != null) {
                         Text(
                             text = statusMessage,
-                            fontSize = 12.sp,
+                            style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.primary,
                         )
                     }
@@ -341,7 +357,7 @@ fun EditorScreen(
                                 ) {
                                     Text(
                                         text = stringResource(target.labelRes),
-                                        fontSize = 13.sp,
+                                        style = MiuixTheme.textStyles.body2,
                                         maxLines = 1,
                                         color = if (saving) {
                                             MiuixTheme.colorScheme.onSurfaceVariantSummary
@@ -371,11 +387,16 @@ private fun SliderRow(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(text = title, fontSize = 13.sp)
+            Text(
+                text = title,
+                style = MiuixTheme.textStyles.body1,
+                fontWeight = FontWeight.Medium,
+            )
             Text(
                 text = valueText,
-                fontSize = 12.sp,
+                style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
         }

@@ -1,6 +1,7 @@
 package elfy.tipsy.muse
 
 import android.Manifest
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -10,51 +11,51 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import elfy.tipsy.muse.data.WallRepository
 import elfy.tipsy.muse.engine.ImageStore
 import elfy.tipsy.muse.engine.WallpaperRenderer
-import elfy.tipsy.muse.rotation.RotationEngine
-import elfy.tipsy.muse.rotation.RotationScheduler
-import android.net.Uri
 import elfy.tipsy.muse.model.LibraryLayoutMode
 import elfy.tipsy.muse.model.PickerMode
+import elfy.tipsy.muse.rotation.RotationEngine
+import elfy.tipsy.muse.rotation.RotationScheduler
 import elfy.tipsy.muse.ui.EditorScreen
 import elfy.tipsy.muse.ui.EmbeddedMediaPickerScreen
 import elfy.tipsy.muse.ui.LibraryScreen
 import elfy.tipsy.muse.ui.RotationScreen
 import elfy.tipsy.muse.ui.SettingsScreen
+import elfy.tipsy.muse.ui.tipsyMuseTextStyles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
-import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassNavigationBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationItem
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AppSettings
 import top.yukonga.miuix.kmp.icon.symbol.Close1
@@ -66,9 +67,11 @@ import top.yukonga.miuix.kmp.icon.symbol.SelectAll
 import top.yukonga.miuix.kmp.icon.symbol.Slideshow
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
+import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import java.io.File
 
 private enum class MainTab(@StringRes val labelRes: Int, val symbol: VariableSymbol) {
@@ -83,12 +86,30 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
+        window.isNavigationBarContrastEnforced = false
         super.onCreate(savedInstanceState)
         notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
 
         setContent {
-            val controller = remember { ThemeController(ColorSchemeMode.System) }
-            MiuixTheme(controller = controller) {
+            val isDark = isSystemInDarkTheme()
+            SideEffect {
+                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                controller.isAppearanceLightStatusBars = !isDark
+                controller.isAppearanceLightNavigationBars = !isDark
+            }
+            val themeController = remember(isDark) {
+                ThemeController(
+                    colorSchemeMode = ColorSchemeMode.MonetSystem,
+                    keyColor = Color.Black,
+                    paletteStyle = ThemePaletteStyle.Monochrome,
+                    isDark = isDark,
+                )
+            }
+            val textStyles = remember { tipsyMuseTextStyles() }
+            MiuixTheme(
+                controller = themeController,
+                textStyles = textStyles,
+            ) {
                 TipsyMuseRoot()
             }
         }
@@ -222,26 +243,49 @@ private fun TipsyMuseRoot() {
     }
 
     val isSelectingLibrary = activeTab == MainTab.LIBRARY && selectionMode
+    val backdrop = rememberLayerBackdrop()
+    var isLibraryScrolled by remember { mutableStateOf(false) }
+    var isRotationScrolled by remember { mutableStateOf(false) }
+    var isSettingsScrolled by remember { mutableStateOf(false) }
+    val isContentScrolled = when (activeTab) {
+        MainTab.LIBRARY -> settings.libraryLayoutMode == LibraryLayoutMode.WATERFALL && isLibraryScrolled
+        MainTab.ROTATION -> isRotationScrolled
+        MainTab.SETTINGS -> isSettingsScrolled
+    }
+
+    val navItems = MainTab.entries.map { tab ->
+        val label = stringResource(tab.labelRes)
+        remember(tab, label) {
+            GlassNavigationItem(
+                icon = tab.symbol.toImageVector(),
+                label = label,
+            )
+        }
+    }
 
     Scaffold(
         topBar = {
             if (isSelectingLibrary) {
-                SmallTopAppBar(
+                GlassTopAppBar(
                     title = stringResource(R.string.selected_count, selectedIds.size),
+                    expandable = false,
+                    progressiveBlur = true,
+                    backdrop = backdrop,
+                    isContentScrolled = isContentScrolled,
                     navigationIcon = {
-                        IconButton(onClick = {
+                        GlassIconButton(onClick = {
                             selectionMode = false
                             selectedIds = emptySet()
                         }) {
                             Icon(
                                 painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
                                 contentDescription = stringResource(R.string.action_cancel),
-                                modifier = Modifier.size(24.dp),
+                                modifier = Modifier.size(22.dp),
                             )
                         }
                     },
                     actions = {
-                        IconButton(onClick = {
+                        GlassIconButton(onClick = {
                             selectedIds = if (selectedIds.size == walls.size && walls.isNotEmpty()) {
                                 emptySet()
                             } else {
@@ -251,29 +295,31 @@ private fun TipsyMuseRoot() {
                             Icon(
                                 painter = rememberSymbolPainter(MiuixIcons.Symbol.SelectAll),
                                 contentDescription = stringResource(R.string.action_select_all),
-                                modifier = Modifier.size(24.dp),
+                                modifier = Modifier.size(22.dp),
                             )
                         }
-                        IconButton(
-                            enabled = selectedIds.isNotEmpty(),
+                        val canDelete = selectedIds.isNotEmpty()
+                        GlassIconButton(
                             onClick = {
+                                if (!canDelete) return@GlassIconButton
                                 val ids = selectedIds
                                 repo.deleteWalls(ids)
                                 repo.log("Deleted ${ids.size} items")
                                 selectedIds = emptySet()
                                 selectionMode = false
                             },
+                            modifier = Modifier.alpha(if (canDelete) 1f else 0.45f),
                         ) {
                             Icon(
                                 painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
                                 contentDescription = stringResource(R.string.action_delete),
-                                modifier = Modifier.size(24.dp),
+                                modifier = Modifier.size(22.dp),
                             )
                         }
                     },
                 )
             } else {
-                SmallTopAppBar(
+                GlassTopAppBar(
                     title = stringResource(
                         when (activeTab) {
                             MainTab.LIBRARY -> R.string.tab_library
@@ -281,6 +327,10 @@ private fun TipsyMuseRoot() {
                             MainTab.SETTINGS -> R.string.tab_settings
                         },
                     ),
+                    expandable = false,
+                    progressiveBlur = true,
+                    backdrop = backdrop,
+                    isContentScrolled = isContentScrolled,
                     actions = {
                         if (activeTab == MainTab.LIBRARY) {
                             val nextMode = if (settings.libraryLayoutMode == LibraryLayoutMode.WATERFALL) {
@@ -288,7 +338,7 @@ private fun TipsyMuseRoot() {
                             } else {
                                 LibraryLayoutMode.WATERFALL
                             }
-                            IconButton(
+                            GlassIconButton(
                                 onClick = {
                                     repo.updateSettings { it.copy(libraryLayoutMode = nextMode) }
                                 },
@@ -302,7 +352,7 @@ private fun TipsyMuseRoot() {
                                         },
                                     ),
                                     contentDescription = stringResource(R.string.library_layout_switch),
-                                    modifier = Modifier.size(22.dp),
+                                    modifier = Modifier.size(21.dp),
                                 )
                             }
                         }
@@ -313,53 +363,29 @@ private fun TipsyMuseRoot() {
         floatingActionButton = {},
         bottomBar = {
             if (!isSelectingLibrary) {
-                FloatingNavigationBar(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        MainTab.entries.forEach { tab ->
-                            val selected = activeTab == tab
-                            val tint = if (selected) MiuixTheme.colorScheme.primary
-                            else MiuixTheme.colorScheme.onSurfaceVariantActions
-                            Column(
-                                modifier = Modifier
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        onClick = {
-                                            activeTab = tab
-                                            if (tab != MainTab.LIBRARY) {
-                                                selectionMode = false
-                                                selectedIds = emptySet()
-                                            }
-                                        },
-                                    )
-                                    .padding(horizontal = 18.dp, vertical = 6.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
-                                Icon(
-                                    painter = rememberSymbolPainter(tab.symbol),
-                                    contentDescription = stringResource(tab.labelRes),
-                                    tint = tint,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                                Text(
-                                    text = stringResource(tab.labelRes),
-                                    fontSize = 11.sp,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = tint,
-                                )
-                            }
+                GlassNavigationBar(
+                    items = navItems,
+                    selectedIndex = activeTab.ordinal,
+                    onSelect = { idx ->
+                        val tab = MainTab.entries[idx]
+                        activeTab = tab
+                        if (tab != MainTab.LIBRARY) {
+                            selectionMode = false
+                            selectedIds = emptySet()
                         }
-                    }
-                }
+                    },
+                    backdrop = backdrop,
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                )
             }
         },
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(backdrop)
+                .background(MiuixTheme.colorScheme.surface),
+        ) {
             when (activeTab) {
                 MainTab.LIBRARY -> LibraryScreen(
                     walls = walls,
@@ -370,6 +396,7 @@ private fun TipsyMuseRoot() {
                     phoneAspect = phoneAspect,
                     importingText = importingText,
                     topPadding = padding,
+                    onScrolledChanged = { isLibraryScrolled = it },
                     onImportClick = {
                         if (settings.pickerMode == PickerMode.EMBEDDED) {
                             showEmbeddedPicker = true
@@ -397,6 +424,7 @@ private fun TipsyMuseRoot() {
                     settings = settings,
                     walls = walls,
                     topPadding = padding,
+                    onScrolledChanged = { isRotationScrolled = it },
                     onToggleRotation = { enabled ->
                         repo.updateSettings { it.copy(rotationEnabled = enabled) }
                         RotationScheduler.sync(context)
@@ -428,6 +456,7 @@ private fun TipsyMuseRoot() {
                     logs = logs,
                     busyText = busyText,
                     topPadding = padding,
+                    onScrolledChanged = { isSettingsScrolled = it },
                     onUpdateDefaults = { transform -> repo.updateSettings(transform) },
                     onReprocessAll = {
                         scope.launch {

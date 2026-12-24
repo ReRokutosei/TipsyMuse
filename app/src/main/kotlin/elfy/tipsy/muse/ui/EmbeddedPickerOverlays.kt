@@ -96,10 +96,11 @@ import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.icon.symbol.Ok
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
@@ -111,18 +112,21 @@ private val ColumnOptions = listOf(0, 2, 3, 4, 5, 6)
 @Composable
 internal fun MiuixGridColumnSheet(
     show: Boolean,
+    backdrop: Backdrop?,
     currentColumns: Int,
     onSelectColumns: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
-    OverlayBottomSheet(
+    GlassBottomSheet(
         show = show,
+        backdrop = backdrop,
         title = stringResource(R.string.picker_grid_columns),
         onDismissRequest = onDismiss
-    ) {
+    ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(innerPadding)
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .padding(bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -152,7 +156,7 @@ internal fun MiuixGridColumnSheet(
                 ) {
                     Text(
                         text = label,
-                        fontSize = 14.sp,
+                        style = MiuixTheme.textStyles.body1,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface
                     )
@@ -174,6 +178,7 @@ internal fun MiuixGridColumnSheet(
 @Composable
 internal fun MiuixSortAndGroupSheet(
     show: Boolean,
+    backdrop: Backdrop?,
     displayOptions: MediaDisplayOptions,
     onOrderChange: (MediaOrder) -> Unit,
     onGroupingChange: (MediaGrouping) -> Unit,
@@ -181,14 +186,16 @@ internal fun MiuixSortAndGroupSheet(
 ) {
     var activeTab by remember { mutableIntStateOf(0) }
 
-    OverlayBottomSheet(
+    GlassBottomSheet(
         show = show,
+        backdrop = backdrop,
         title = stringResource(R.string.picker_sort_and_group),
         onDismissRequest = onDismiss
-    ) {
+    ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(innerPadding)
                 .padding(horizontal = 16.dp, vertical = 6.dp)
                 .padding(bottom = 22.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -302,7 +309,7 @@ private fun MiuixOptionChip(
     ) {
         Text(
             text = label,
-            fontSize = 13.sp,
+            style = MiuixTheme.textStyles.body2,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = fgColor
         )
@@ -499,14 +506,14 @@ internal fun BoxScope.MiuixFastScroller(
         if (key != null) {
             Text(
                 text = formatLabel(key),
-                fontSize = 12.sp,
+                style = MiuixTheme.textStyles.footnote1,
                 fontWeight = FontWeight.Medium,
-                color = MiuixTheme.colorScheme.onSecondaryContainer,
+                color = MiuixTheme.colorScheme.onSecondaryVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(MiuixTheme.colorScheme.secondaryContainer)
+                    .background(MiuixTheme.colorScheme.secondaryVariant)
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             )
         }
@@ -668,7 +675,7 @@ internal fun MiuixImagePagerOverlay(
                     Text(
                         text = "${pagerState.currentPage + 1} / ${mediaList.size}",
                         color = Color.White,
-                        fontSize = 14.sp,
+                        style = MiuixTheme.textStyles.body1,
                         fontWeight = FontWeight.SemiBold
                     )
 
@@ -730,7 +737,7 @@ internal fun MiuixImagePagerOverlay(
                         Text(
                             text = currentMedia.displayName,
                             color = Color.White,
-                            fontSize = 13.sp,
+                            style = MiuixTheme.textStyles.body2,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -749,7 +756,7 @@ internal fun MiuixImagePagerOverlay(
                             Text(
                                 text = meta.joinToString("  "),
                                 color = Color.White.copy(alpha = 0.8f),
-                                fontSize = 11.sp,
+                                style = MiuixTheme.textStyles.footnote2,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -772,7 +779,7 @@ internal fun MiuixImagePagerOverlay(
                                 if (isSelected) R.string.picker_preview_selected else R.string.picker_preview_select
                             ),
                             color = if (isSelected) MiuixTheme.colorScheme.onPrimary else Color.White,
-                            fontSize = 13.sp,
+                            style = MiuixTheme.textStyles.body2,
                             fontWeight = FontWeight.Medium
                         )
                     }

@@ -28,11 +28,16 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -72,6 +77,7 @@ fun LibraryScreen(
     phoneAspect: Float,
     importingText: String?,
     topPadding: PaddingValues,
+    onScrolledChanged: (Boolean) -> Unit = {},
     onImportClick: () -> Unit,
     onOpenEditor: (WallRecipe) -> Unit,
     onToggleSelect: (String) -> Unit,
@@ -79,6 +85,7 @@ fun LibraryScreen(
     onToggleEnabled: (WallRecipe) -> Unit,
 ) {
     if (walls.isEmpty()) {
+        LaunchedEffect(Unit) { onScrolledChanged(false) }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -106,12 +113,12 @@ fun LibraryScreen(
                 ) {
                     Text(
                         text = stringResource(R.string.library_empty_title),
-                        fontSize = 15.sp,
+                        style = MiuixTheme.textStyles.headline1,
                         fontWeight = FontWeight.Medium,
                     )
                     Text(
                         text = stringResource(R.string.library_empty_hint),
-                        fontSize = 12.sp,
+                        style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 }
@@ -134,6 +141,7 @@ fun LibraryScreen(
                     selectionMode = selectionMode,
                     importingText = importingText,
                     topPadding = topPadding,
+                    onScrolledChanged = onScrolledChanged,
                     onImportClick = onImportClick,
                     onOpenEditor = onOpenEditor,
                     onToggleSelect = onToggleSelect,
@@ -143,6 +151,7 @@ fun LibraryScreen(
             }
 
             LibraryLayoutMode.CAROUSEL -> {
+                LaunchedEffect(Unit) { onScrolledChanged(false) }
                 CarouselLibraryDeck(
                     walls = walls,
                     lastWallId = lastWallId,
@@ -183,7 +192,7 @@ private fun LibraryHeaderCard(
                     walls.count { it.enabled },
                     walls.size,
                 ),
-                fontSize = 14.sp,
+                style = MiuixTheme.textStyles.headline1,
                 fontWeight = FontWeight.Medium,
             )
             TextButton(
@@ -204,13 +213,19 @@ private fun WaterfallLibraryGrid(
     selectionMode: Boolean,
     importingText: String?,
     topPadding: PaddingValues,
+    onScrolledChanged: (Boolean) -> Unit,
     onImportClick: () -> Unit,
     onOpenEditor: (WallRecipe) -> Unit,
     onToggleSelect: (String) -> Unit,
     onStartSelect: (String) -> Unit,
     onToggleEnabled: (WallRecipe) -> Unit,
 ) {
+    val gridState = rememberLazyStaggeredGridState()
+    val isScrolled by remember(gridState) { derivedStateOf { gridState.canScrollBackward } }
+    LaunchedEffect(isScrolled) { onScrolledChanged(isScrolled) }
+
     LazyVerticalStaggeredGrid(
+        state = gridState,
         columns = StaggeredGridCells.Fixed(3),
         modifier = Modifier
             .fillMaxSize()
@@ -465,7 +480,7 @@ private fun CarouselLibraryDeck(
                             } else {
                                 Modifier.border(
                                     1.2.dp,
-                                    Color.White.copy(alpha = 0.24f),
+                                    MiuixTheme.colorScheme.onSurface.copy(alpha = 0.16f),
                                     shape,
                                 )
                             },
@@ -501,7 +516,7 @@ private fun CarouselLibraryDeck(
                             text = stringResource(
                                 if (wall.fitMode == FitMode.PAD) R.string.badge_pad else R.string.badge_crop,
                             ),
-                            fontSize = 11.sp,
+                            style = MiuixTheme.textStyles.footnote2,
                             color = Color.White,
                         )
                     }
@@ -542,7 +557,7 @@ private fun CarouselLibraryDeck(
                         ) {
                             Text(
                                 text = stringResource(R.string.badge_current),
-                                fontSize = 10.sp,
+                                style = MiuixTheme.textStyles.footnote2,
                                 color = MiuixTheme.colorScheme.onPrimary,
                             )
                         }
@@ -567,7 +582,7 @@ private fun CarouselLibraryDeck(
                     Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                         Text(
                             text = activeWall.displayName,
-                            fontSize = 13.sp,
+                            style = MiuixTheme.textStyles.body1,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -575,7 +590,7 @@ private fun CarouselLibraryDeck(
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "${activeWall.srcWidth}×${activeWall.srcHeight}  ${pagerState.currentPage + 1}/${walls.size}",
-                            fontSize = 11.sp,
+                            style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                     }
@@ -604,7 +619,7 @@ private fun CarouselLibraryDeck(
                             text = stringResource(
                                 if (activeWall.enabled) R.string.library_enabled else R.string.library_paused,
                             ),
-                            fontSize = 11.sp,
+                            style = MiuixTheme.textStyles.footnote2,
                             fontWeight = FontWeight.Medium,
                         )
                     }

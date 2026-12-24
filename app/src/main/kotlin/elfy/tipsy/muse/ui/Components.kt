@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import elfy.tipsy.muse.R
@@ -32,11 +33,41 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.TextStyles
+import top.yukonga.miuix.kmp.theme.defaultTextStyles
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.max
+
+/**
+ * Harmonized 4-tier typographic scale (19 / 15 / 13 / 11 sp) tuned for elevated
+ * system font scales and heavy font weights.
+ */
+fun tipsyMuseTextStyles(): TextStyles {
+    val base = defaultTextStyles()
+    return base.copy(
+        title3 = base.title3.copy(fontSize = 19.sp),
+        subtitle = base.subtitle.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
+        main = base.main.copy(fontSize = 15.sp),
+        paragraph = base.paragraph.copy(fontSize = 15.sp),
+        headline1 = base.headline1.copy(fontSize = 15.sp),
+        headline2 = base.headline2.copy(fontSize = 15.sp),
+        body1 = base.body1.copy(fontSize = 15.sp),
+        button = base.button.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+        body2 = base.body2.copy(fontSize = 13.sp),
+        footnote1 = base.footnote1.copy(fontSize = 13.sp),
+        footnote2 = base.footnote2.copy(fontSize = 11.sp),
+    )
+}
+
+fun ellipsizeMiddle(text: String, maxChars: Int = 24): String {
+    if (text.length <= maxChars || maxChars < 10) return text
+    val head = (maxChars - 1) * 5 / 9
+    val tail = maxChars - 1 - head
+    return "${text.take(head)}…${text.takeLast(tail)}"
+}
 
 private object FileBitmapCache {
     private const val MAX_CACHE_KB = 32 * 1024 // 32 MiB
@@ -111,8 +142,9 @@ fun <T> SegmentedChoiceRow(
             ) {
                 Text(
                     text = label(item),
-                    fontSize = 13.sp,
+                    style = MiuixTheme.textStyles.body2,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (isSelected) MiuixTheme.colorScheme.onPrimary
                     else MiuixTheme.colorScheme.onSurface,

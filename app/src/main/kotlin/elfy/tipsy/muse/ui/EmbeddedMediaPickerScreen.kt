@@ -57,6 +57,7 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -117,10 +118,14 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassFloatingToolbar
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.icon.symbol.Close1
@@ -187,6 +192,8 @@ fun EmbeddedMediaPickerScreen(
 
     val maxReachedMsg = stringResource(R.string.picker_max_reached, maxSelection)
     val gridState = rememberLazyGridState()
+    val backdrop = rememberLayerBackdrop()
+    val isGridScrolled by remember(gridState) { derivedStateOf { gridState.canScrollBackward } }
     val flatMedia = remember(groupedMedia) { groupedMedia.flatMap { it.items } }
 
     LaunchedEffect(searchState) {
@@ -303,24 +310,28 @@ fun EmbeddedMediaPickerScreen(
 
     Scaffold(
         topBar = {
-            SmallTopAppBar(
+            GlassTopAppBar(
                 title = stringResource(R.string.picker_title),
+                expandable = false,
+                progressiveBlur = true,
+                backdrop = backdrop,
+                isContentScrolled = isGridScrolled,
                 navigationIcon = {
-                    IconButton(onClick = onDismiss) {
+                    GlassIconButton(onClick = onDismiss) {
                         Icon(
                             painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
                             contentDescription = stringResource(R.string.action_back),
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 },
                 actions = {
                     if (accessLevel.isGranted) {
-                        IconButton(onClick = { showColumnSheet = true }) {
+                        GlassIconButton(onClick = { showColumnSheet = true }) {
                             Icon(
                                 painter = rememberSymbolPainter(MiuixIcons.Symbol.GridView),
                                 contentDescription = stringResource(R.string.picker_grid_columns),
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(21.dp)
                             )
                         }
                     }
@@ -332,6 +343,8 @@ fun EmbeddedMediaPickerScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .layerBackdrop(backdrop)
+                    .background(MiuixTheme.colorScheme.surface)
                     .padding(padding)
                     .padding(24.dp),
                 verticalArrangement = Arrangement.Center,
@@ -339,7 +352,7 @@ fun EmbeddedMediaPickerScreen(
             ) {
                 Text(
                     text = stringResource(R.string.picker_no_permission),
-                    fontSize = 15.sp,
+                    style = MiuixTheme.textStyles.headline1,
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(14.dp))
@@ -352,301 +365,295 @@ fun EmbeddedMediaPickerScreen(
             return@Scaffold
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = padding.calculateTopPadding())
-        ) {
-            AnimatedVisibility(
-                visible = albums.size > 1,
-                enter = expandVertically(tween(240)) + fadeIn(tween(200)),
-                exit = shrinkVertically(tween(200)) + fadeOut(tween(160))
-            ) {
-                MiuixAlbumRow(
-                    albums = albums,
-                    selectedAlbumId = selectedAlbumId,
-                    onSelectAlbum = { id -> selectedAlbumId = id }
-                )
-            }
-
-            AnimatedVisibility(
-                visible = accessLevel == MediaAccessLevel.PARTIAL,
-                enter = expandVertically(tween(180)) + fadeIn(tween(180)),
-                exit = shrinkVertically(tween(160)) + fadeOut(tween(140))
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MiuixTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f))
-                        .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = stringResource(R.string.picker_partial_banner),
-                        fontSize = 12.sp,
-                        color = MiuixTheme.colorScheme.onSecondaryContainer,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(
-                        text = stringResource(R.string.picker_add_more),
-                        onClick = { permissionLauncher.launch(MediaAccessPermissions.permissionsForRequest()) }
-                    )
-                }
-            }
-
-            AnimatedVisibility(
-                visible = isRefreshing,
-                enter = expandVertically(tween(160)) + fadeIn(tween(160)),
-                exit = shrinkVertically(tween(160)) + fadeOut(tween(160))
-            ) {
-                LinearProgressIndicator(
-                    progress = null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MiuixTheme.colorScheme.surfaceContainer)
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                )
-            }
-
-            Box(
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
+                    .fillMaxSize()
+                    .layerBackdrop(backdrop)
+                    .background(MiuixTheme.colorScheme.surface)
+                    .padding(top = padding.calculateTopPadding())
             ) {
-                when {
-                    isLoading && mediaList.isEmpty() -> {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
-                        }
-                    }
+                AnimatedVisibility(
+                    visible = albums.size > 1,
+                    enter = expandVertically(tween(240)) + fadeIn(tween(200)),
+                    exit = shrinkVertically(tween(200)) + fadeOut(tween(160))
+                ) {
+                    MiuixAlbumRow(
+                        albums = albums,
+                        selectedAlbumId = selectedAlbumId,
+                        onSelectAlbum = { id -> selectedAlbumId = id }
+                    )
+                }
 
-                    searchKeyword.isBlank() && mediaList.isEmpty() && !isRefreshing -> {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(24.dp),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = loadError ?: stringResource(R.string.picker_empty),
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            TextButton(
-                                text = stringResource(R.string.picker_retry),
-                                colors = ButtonDefaults.textButtonColorsPrimary(),
-                                onClick = { refreshTick++ }
-                            )
-                        }
-                    }
-
-                    searchKeyword.isNotBlank() && groupedMedia.isEmpty() -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .imePadding(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = stringResource(R.string.picker_search_empty),
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                            )
-                        }
-                    }
-
-                    else -> {
-                        MiuixMediaGrid(
-                            groups = groupedMedia,
-                            flatMedia = flatMedia,
-                            selectedMedia = selectedMedia,
-                            columnCount = columnCount,
-                            gridState = gridState,
-                            bottomPadding = padding.calculateBottomPadding() + 96.dp,
-                            onColumnCountChange = { columnCount = it },
-                            onMediaClick = toggleMedia,
-                            onMediaLongClick = { previewMedia = it },
-                            onToggleGroup = toggleGroup
+                AnimatedVisibility(
+                    visible = accessLevel == MediaAccessLevel.PARTIAL,
+                    enter = expandVertically(tween(180)) + fadeIn(tween(180)),
+                    exit = shrinkVertically(tween(160)) + fadeOut(tween(140))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MiuixTheme.colorScheme.secondaryVariant.copy(alpha = 0.85f))
+                            .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = stringResource(R.string.picker_partial_banner),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSecondaryVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
-
-                        MiuixFastScroller(
-                            state = gridState,
-                            groups = groupedMedia,
-                            bottomPadding = padding.calculateBottomPadding() + 96.dp,
-                            formatLabel = { key -> formatGroupLabel(key) }
+                        TextButton(
+                            text = stringResource(R.string.picker_add_more),
+                            textStyle = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Medium),
+                            onClick = { permissionLauncher.launch(MediaAccessPermissions.permissionsForRequest()) }
                         )
                     }
                 }
 
-                // Bottom-right clear + confirm button
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = selectedMedia.isNotEmpty() && !isSearching,
-                    enter = fadeIn(tween(200)) + scaleIn(initialScale = 0.9f, animationSpec = tween(200)),
-                    exit = fadeOut(tween(160)) + scaleOut(targetScale = 0.9f, animationSpec = tween(160)),
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .navigationBarsPadding()
-                        .padding(end = 16.dp, bottom = 16.dp)
+                AnimatedVisibility(
+                    visible = isRefreshing,
+                    enter = expandVertically(tween(160)) + fadeIn(tween(160)),
+                    exit = shrinkVertically(tween(160)) + fadeOut(tween(160))
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MiuixTheme.colorScheme.secondaryContainer)
-                                .clickable { selectedMedia = emptyList() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
-                                contentDescription = stringResource(R.string.picker_clear),
-                                tint = MiuixTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(18.dp)
-                            )
+                    LinearProgressIndicator(
+                        progress = null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MiuixTheme.colorScheme.surfaceContainer)
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                ) {
+                    when {
+                        isLoading && mediaList.isEmpty() -> {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator()
+                            }
                         }
 
-                        Box {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
+                        searchKeyword.isBlank() && mediaList.isEmpty() && !isRefreshing -> {
+                            Column(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(MiuixTheme.colorScheme.primary)
-                                    .clickable {
-                                        onConfirm(selectedMedia.map { it.uri.toUri() })
-                                    }
-                                    .padding(horizontal = 18.dp, vertical = 12.dp)
+                                    .fillMaxSize()
+                                    .padding(24.dp),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Icon(
-                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
-                                    contentDescription = null,
-                                    tint = MiuixTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = stringResource(R.string.picker_pick),
-                                    color = MiuixTheme.colorScheme.onPrimary,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold
+                                    text = loadError ?: stringResource(R.string.picker_empty),
+                                    style = MiuixTheme.textStyles.body1,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                )
+                                Spacer(Modifier.height(12.dp))
+                                TextButton(
+                                    text = stringResource(R.string.picker_retry),
+                                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                                    onClick = { refreshTick++ }
                                 )
                             }
+                        }
 
+                        searchKeyword.isNotBlank() && groupedMedia.isEmpty() -> {
                             Box(
                                 modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
-                                    .clip(CircleShape)
-                                    .background(MiuixTheme.colorScheme.error)
-                                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                                    .fillMaxSize()
+                                    .imePadding(),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = selectedMedia.size.toString(),
-                                    color = Color.White,
-                                    style = TextStyle(
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        lineHeight = TextUnit.Unspecified,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false)
-                                    ),
-                                    maxLines = 1
+                                    text = stringResource(R.string.picker_search_empty),
+                                    style = MiuixTheme.textStyles.body1,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                                 )
                             }
                         }
+
+                        else -> {
+                            MiuixMediaGrid(
+                                groups = groupedMedia,
+                                flatMedia = flatMedia,
+                                selectedMedia = selectedMedia,
+                                columnCount = columnCount,
+                                gridState = gridState,
+                                bottomPadding = padding.calculateBottomPadding() + 96.dp,
+                                onColumnCountChange = { columnCount = it },
+                                onMediaClick = toggleMedia,
+                                onMediaLongClick = { previewMedia = it },
+                                onToggleGroup = toggleGroup
+                            )
+
+                            MiuixFastScroller(
+                                state = gridState,
+                                groups = groupedMedia,
+                                bottomPadding = padding.calculateBottomPadding() + 96.dp,
+                                formatLabel = { key -> formatGroupLabel(key) }
+                            )
+                        }
                     }
                 }
+            }
 
-                // Bottom-left compact Search + Sort/Group pill (expands cleanly without overlapping Pick)
-                AnimatedContent(
-                    targetState = isSearching,
-                    contentAlignment = Alignment.BottomStart,
-                    transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(150)) },
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .navigationBarsPadding()
-                        .imePadding()
-                        .padding(horizontal = 16.dp, vertical = 16.dp)
-                ) { searching ->
-                    if (searching) {
-                        TextField(
-                            state = searchState,
-                            label = stringResource(R.string.picker_search),
-                            useLabelAsPlaceholder = true,
-                            cornerRadius = 24.dp,
-                            lineLimits = TextFieldLineLimits.SingleLine,
-                            leadingIcon = {
-                                IconButton(onClick = {
-                                    searchState.clearText()
-                                    searchKeyword = ""
-                                    isSearching = false
-                                }) {
+            // Floating glass controls live outside layerBackdrop to avoid self-sampling.
+            androidx.compose.animation.AnimatedVisibility(
+                visible = selectedMedia.isNotEmpty() && !isSearching,
+                enter = fadeIn(tween(200)) + scaleIn(initialScale = 0.9f, animationSpec = tween(200)),
+                exit = fadeOut(tween(160)) + scaleOut(targetScale = 0.9f, animationSpec = tween(160)),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(end = 16.dp, bottom = 16.dp)
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    GlassIconButton(
+                        onClick = { selectedMedia = emptyList() },
+                        backdrop = backdrop,
+                        size = 42.dp
+                    ) {
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
+                            contentDescription = stringResource(R.string.picker_clear),
+                            tint = MiuixTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    Box {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(MiuixTheme.colorScheme.primary)
+                                .clickable {
+                                    onConfirm(selectedMedia.map { it.uri.toUri() })
+                                }
+                                .padding(horizontal = 18.dp, vertical = 12.dp)
+                        ) {
+                            Icon(
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
+                                contentDescription = null,
+                                tint = MiuixTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.picker_pick),
+                                color = MiuixTheme.colorScheme.onPrimary,
+                                style = MiuixTheme.textStyles.button,
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
+                                .clip(CircleShape)
+                                .background(MiuixTheme.colorScheme.error)
+                                .padding(horizontal = 5.dp, vertical = 1.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = selectedMedia.size.toString(),
+                                color = Color.White,
+                                style = TextStyle(
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    lineHeight = TextUnit.Unspecified,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                                ),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Bottom-left glass Search + Sort/Group pill (expands cleanly without overlapping Pick)
+            AnimatedContent(
+                targetState = isSearching,
+                contentAlignment = Alignment.BottomStart,
+                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(150)) },
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = 16.dp, vertical = 16.dp)
+            ) { searching ->
+                if (searching) {
+                    TextField(
+                        state = searchState,
+                        label = stringResource(R.string.picker_search),
+                        useLabelAsPlaceholder = true,
+                        cornerRadius = 24.dp,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        leadingIcon = {
+                            IconButton(onClick = {
+                                searchState.clearText()
+                                searchKeyword = ""
+                                isSearching = false
+                            }) {
+                                Icon(
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
+                                    contentDescription = stringResource(R.string.action_cancel),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        },
+                        trailingIcon = if (searchKeyword.isNotEmpty()) {
+                            {
+                                IconButton(onClick = { searchState.clearText() }) {
                                     Icon(
-                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
-                                        contentDescription = stringResource(R.string.action_cancel),
+                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
+                                        contentDescription = stringResource(R.string.picker_clear),
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
-                            },
-                            trailingIcon = if (searchKeyword.isNotEmpty()) {
-                                {
-                                    IconButton(onClick = { searchState.clearText() }) {
-                                        Icon(
-                                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
-                                            contentDescription = stringResource(R.string.picker_clear),
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                            } else {
-                                null
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    } else {
+                            }
+                        } else {
+                            null
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    GlassFloatingToolbar(
+                        backdrop = backdrop,
+                        cornerRadius = 23.dp,
+                        outSidePadding = PaddingValues(0.dp),
+                    ) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(width = 44.dp, height = 46.dp)
-                                    .clip(
-                                        RoundedCornerShape(
-                                            topStart = 23.dp,
-                                            bottomStart = 23.dp,
-                                            topEnd = 8.dp,
-                                            bottomEnd = 8.dp
-                                        )
-                                    )
-                                    .background(MiuixTheme.colorScheme.surfaceContainerHighest)
+                                    .size(width = 42.dp, height = 42.dp)
+                                    .clip(CircleShape)
                                     .clickable { isSearching = true },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
                                     contentDescription = stringResource(R.string.picker_search),
-                                    tint = MiuixTheme.colorScheme.primary,
+                                    tint = MiuixTheme.colorScheme.onSurface,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
                             Box(
                                 modifier = Modifier
-                                    .size(width = 44.dp, height = 46.dp)
-                                    .clip(
-                                        RoundedCornerShape(
-                                            topStart = 8.dp,
-                                            bottomStart = 8.dp,
-                                            topEnd = 23.dp,
-                                            bottomEnd = 23.dp
-                                        )
-                                    )
-                                    .background(MiuixTheme.colorScheme.surfaceContainerHighest)
+                                    .size(width = 42.dp, height = 42.dp)
+                                    .clip(CircleShape)
                                     .clickable { showSortGroupSheet = true },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -663,9 +670,10 @@ fun EmbeddedMediaPickerScreen(
             }
         }
 
-        // OverlayBottomSheet must live inside Scaffold so it binds to MiuixPopupHost.
+        // GlassBottomSheet must live inside Scaffold so it binds to MiuixPopupHost.
         MiuixGridColumnSheet(
             show = showColumnSheet,
+            backdrop = backdrop,
             currentColumns = columnCount,
             onSelectColumns = { columnCount = it },
             onDismiss = { showColumnSheet = false }
@@ -673,6 +681,7 @@ fun EmbeddedMediaPickerScreen(
 
         MiuixSortAndGroupSheet(
             show = showSortGroupSheet,
+            backdrop = backdrop,
             displayOptions = displayOptions,
             onOrderChange = { displayOptions = displayOptions.copy(order = it) },
             onGroupingChange = { displayOptions = displayOptions.copy(grouping = it) },
@@ -819,7 +828,7 @@ private fun MiuixAlbumChip(
         Text(
             text = title,
             color = fgColor,
-            fontSize = 13.sp,
+            style = MiuixTheme.textStyles.body2,
             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -944,7 +953,7 @@ private fun MiuixMediaGrid(
                         ) {
                             Text(
                                 text = label,
-                                fontSize = 14.sp,
+                                style = MiuixTheme.textStyles.body2,
                                 fontWeight = FontWeight.Medium,
                                 color = MiuixTheme.colorScheme.onSurface,
                                 modifier = Modifier
