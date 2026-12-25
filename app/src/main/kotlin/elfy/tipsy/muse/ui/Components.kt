@@ -22,10 +22,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -37,13 +40,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Slider
+import top.yukonga.miuix.kmp.basic.SliderDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.Help
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.Colors
@@ -56,6 +64,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 /**
  * Fixed grayscale palette matching MarchOfTime's Monochrome theme hierarchy.
@@ -165,6 +174,78 @@ private fun opaqueCompositeOver(fg: Color, bg: Color): Color {
 
 /** Full-capsule corner radius used for pill buttons across the app. */
 val PillCornerRadius = 999.dp
+
+@Composable
+internal fun ValueSliderWithSteps(
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    step: Float = 0.01f,
+) {
+    val haptic = LocalHapticFeedback.current
+    val canDecrease = value > valueRange.start + step * 0.5f
+    val canIncrease = value < valueRange.endInclusive - step * 0.5f
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Slider(
+            value = value,
+            valueRange = valueRange,
+            onValueChange = onValueChange,
+            modifier = Modifier.weight(1f),
+        )
+        SliderStepButton(
+            symbol = MiuixIcons.Symbol.ChevronBackward,
+            contentDescription = stringResource(R.string.action_decrease),
+            enabled = canDecrease,
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                val next = ((value / step).roundToInt() - 1) * step
+                onValueChange(next.coerceIn(valueRange.start, valueRange.endInclusive))
+            },
+        )
+        SliderStepButton(
+            symbol = MiuixIcons.Symbol.ChevronForward,
+            contentDescription = stringResource(R.string.action_increase),
+            enabled = canIncrease,
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                val next = ((value / step).roundToInt() + 1) * step
+                onValueChange(next.coerceIn(valueRange.start, valueRange.endInclusive))
+            },
+        )
+    }
+}
+
+@Composable
+private fun SliderStepButton(
+    symbol: VariableSymbol,
+    contentDescription: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(SliderDefaults.MinHeight)
+            .clip(CircleShape)
+            .background(MiuixTheme.colorScheme.secondaryVariant)
+            .alpha(if (enabled) 1f else 0.38f)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = rememberSymbolPainter(symbol, weight = SymbolWeights.Demibold),
+            contentDescription = contentDescription,
+            tint = MiuixTheme.colorScheme.onSecondaryVariant,
+            modifier = Modifier.size(16.dp),
+        )
+    }
+}
+
 
 @Composable
 internal fun SettingsHelpButton(

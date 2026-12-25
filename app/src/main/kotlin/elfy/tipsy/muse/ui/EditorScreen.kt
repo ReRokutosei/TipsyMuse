@@ -59,7 +59,6 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -417,7 +416,7 @@ private fun SliderRow(
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
         }
-        Slider(
+        ValueSliderWithSteps(
             value = value,
             valueRange = valueRange,
             onValueChange = onValueChange,

@@ -15,6 +15,8 @@
     <string name="action_cancel">取消</string>
     <string name="action_back">返回</string>
     <string name="action_ok">知道了</string>
+    <string name="action_decrease">减少</string>
+    <string name="action_increase">增加</string>
 
     <!-- Library -->
     <string name="library_count">已启用 %1$d / %2$d</string>
