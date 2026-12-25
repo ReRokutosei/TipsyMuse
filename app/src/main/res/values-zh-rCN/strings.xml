@@ -175,17 +175,17 @@
     <string name="settings_seam_soften_summary">为留边外缘叠加阴影与细边</string>
     <string name="settings_face_detect">动漫人脸检测</string>
     <string name="settings_face_detect_summary">优先保留人物头肩构图</string>
-    <string name="settings_reprocess">重排全部</string>
-    <string name="settings_reprocess_summary">按默认规则重算并重绘全部原图</string>
-    <string name="settings_reprocess_confirm_title">确认重排全部壁纸？</string>
-    <string name="settings_reprocess_confirm_action">重排</string>
-    <string name="settings_reprocessing">重排中 %1$d / %2$d</string>
+    <string name="settings_reprocess">重新适配全部</string>
+    <string name="settings_reprocess_summary">按默认规则重新分析并渲染全部原图</string>
+    <string name="settings_reprocess_confirm_title">确认重新适配全部壁纸？</string>
+    <string name="settings_reprocess_confirm_action">重新适配</string>
+    <string name="settings_reprocessing">适配中 %1$d / %2$d</string>
     <string name="settings_clear_logs">清空</string>
     <string name="settings_logs_empty">暂无记录</string>
     <string name="settings_logs_count">%1$d 条</string>
-    <string name="settings_fit_policy_help" formatted="false">「自动」在以下情况采用留边：原图偏宽、裁切保留面积低于 63%，或主体保留率低于阈值（人脸检测 78%，启发式 72%）。\n「留边」保留完整画面并填充背景；「裁切」铺满屏幕。\n更改仅作用于新导入图片与「重排全部」。</string>
-    <string name="settings_face_detect_help">本地运行，仅在导入与重排时生效。\n检测到动漫人脸后优先保留头肩构图，未检测到时回退至启发式算法。</string>
-    <string name="settings_reprocess_help">按当前默认规则重算并重绘所有原图，覆盖单图构图与背景参数；保留轮换开关与上次展示时间。</string>
+    <string name="settings_fit_policy_help" formatted="false">「自动」在以下情况采用留边：原图偏宽、裁切保留面积低于 63%，或主体保留率低于阈值（人脸检测 78%，启发式 72%）。\n「留边」保留完整画面并填充背景；「裁切」铺满屏幕。\n更改仅作用于新导入图片与「重新适配全部」。</string>
+    <string name="settings_face_detect_help">本地运行，仅在导入与重新适配时生效。\n检测到动漫人脸后优先保留头肩构图，未检测到时回退至启发式算法。</string>
+    <string name="settings_reprocess_help">按当前默认规则重新分析并渲染所有原图，覆盖单图构图与背景参数；保留轮换开关与上次展示时间。</string>
 
     <!-- About -->
     <string name="app_icon_about_title">关于应用图标</string>
