@@ -161,9 +161,6 @@
     <string name="rotation_state_ok">已开启</string>
     <string name="rotation_state_off">未开启</string>
     <string name="rotation_request_doze">忽略电池优化</string>
-    <string name="countdown_hm">%1$d小时%2$d分</string>
-    <string name="countdown_ms">%1$d分%2$d秒</string>
-    <string name="countdown_s">%1$d秒</string>
 
     <!-- Settings -->
     <string name="settings_section_defaults">默认规则</string>

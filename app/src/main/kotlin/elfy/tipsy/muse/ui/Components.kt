@@ -52,6 +52,7 @@ import top.yukonga.miuix.kmp.theme.TextStyles
 import top.yukonga.miuix.kmp.theme.defaultTextStyles
 import java.io.File
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.max
@@ -349,19 +350,12 @@ fun formatTimeShort(context: Context, timestamp: Long): String {
     return SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(timestamp))
 }
 
-fun formatCountdown(
-    context: Context,
-    nextAt: Long,
-    nowMs: Long = System.currentTimeMillis(),
-): String {
+fun formatNextTime(context: Context, nextAt: Long): String {
     if (nextAt <= 0L) return context.getString(R.string.rotation_none)
-    val diffSec = ((nextAt - nowMs) / 1000L).coerceAtLeast(0L)
-    val h = diffSec / 3600L
-    val m = (diffSec % 3600L) / 60L
-    val s = diffSec % 60L
-    return when {
-        h > 0 -> context.getString(R.string.countdown_hm, h, m)
-        m > 0 -> context.getString(R.string.countdown_ms, m, s)
-        else -> context.getString(R.string.countdown_s, s)
-    }
+    val nowCal = Calendar.getInstance()
+    val nextCal = Calendar.getInstance().apply { timeInMillis = nextAt }
+    val sameDay = nowCal.get(Calendar.YEAR) == nextCal.get(Calendar.YEAR) &&
+        nowCal.get(Calendar.DAY_OF_YEAR) == nextCal.get(Calendar.DAY_OF_YEAR)
+    val pattern = if (sameDay) "HH:mm" else "MM/dd HH:mm"
+    return SimpleDateFormat(pattern, Locale.US).format(Date(nextAt))
 }

@@ -24,7 +24,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,7 +40,6 @@ import elfy.tipsy.muse.model.AppSettings
 import elfy.tipsy.muse.model.RotationInterval
 import elfy.tipsy.muse.model.RotationTarget
 import elfy.tipsy.muse.model.WallRecipe
-import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Slider
@@ -75,21 +73,10 @@ fun RotationScreen(
     val enabledCount = walls.count { it.enabled }
     var exactAlarm by remember { mutableStateOf(am.canScheduleExactAlarms()) }
     var ignoreDoze by remember { mutableStateOf(pm.isIgnoringBatteryOptimizations(context.packageName)) }
-    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         exactAlarm = am.canScheduleExactAlarms()
         ignoreDoze = pm.isIgnoringBatteryOptimizations(context.packageName)
-        nowMs = System.currentTimeMillis()
-    }
-
-    LaunchedEffect(settings.rotationEnabled, settings.interval, settings.nextRotationAt) {
-        if (settings.rotationEnabled && settings.interval.isTimed && settings.nextRotationAt > 0L) {
-            while (true) {
-                nowMs = System.currentTimeMillis()
-                delay(1_000L)
-            }
-        }
     }
 
     LazyColumn(
@@ -142,7 +129,7 @@ fun RotationScreen(
                             Text(
                                 text = stringResource(
                                     R.string.rotation_next,
-                                    formatCountdown(context, settings.nextRotationAt, nowMs),
+                                    formatNextTime(context, settings.nextRotationAt),
                                 ),
                                 style = MiuixTheme.textStyles.footnote1,
                                 color = MiuixTheme.colorScheme.primary,
@@ -157,6 +144,7 @@ fun RotationScreen(
                             text = stringResource(R.string.rotation_prev),
                             enabled = enabledCount > 0,
                             cornerRadius = PillCornerRadius,
+                            colors = ButtonDefaults.textButtonColorsPrimary(),
                             onClick = { onRotateNow(false) },
                             modifier = Modifier.weight(1f),
                         )
