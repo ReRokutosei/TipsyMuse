@@ -44,6 +44,7 @@ import elfy.tipsy.muse.rotation.RotationEngine
 import elfy.tipsy.muse.rotation.RotationScheduler
 import elfy.tipsy.muse.ui.EditorScreen
 import elfy.tipsy.muse.ui.EmbeddedMediaPickerScreen
+import elfy.tipsy.muse.ui.InfoOverlayDialog
 import elfy.tipsy.muse.ui.LibraryScreen
 import elfy.tipsy.muse.ui.RotationScreen
 import elfy.tipsy.muse.ui.SettingsScreen
@@ -194,6 +195,7 @@ private fun TipsyMuseRoot() {
         EditorScreen(
             initialRecipe = editingWall,
             phoneAspect = phoneAspect,
+            rotationEnabled = settings.rotationEnabled,
             saving = editorSaving,
             statusMessage = editorStatus,
             onBack = {
@@ -259,6 +261,12 @@ private fun TipsyMuseRoot() {
 
     val isSelectingLibrary = activeTab == MainTab.LIBRARY && selectionMode
     val backdrop = rememberLayerBackdrop()
+    var activeHelpDialog by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val helpDialogCache = remember { object { var last: Pair<String, String>? = null } }
+    if (activeHelpDialog != null) {
+        helpDialogCache.last = activeHelpDialog
+    }
+    val displayHelpDialog = activeHelpDialog ?: helpDialogCache.last
     var isLibraryScrolled by remember { mutableStateOf(false) }
     var isRotationScrolled by remember { mutableStateOf(false) }
     var isSettingsScrolled by remember { mutableStateOf(false) }
@@ -395,6 +403,14 @@ private fun TipsyMuseRoot() {
             }
         },
     ) { padding ->
+        InfoOverlayDialog(
+            show = activeHelpDialog != null,
+            title = displayHelpDialog?.first.orEmpty(),
+            summary = displayHelpDialog?.second.orEmpty(),
+            backdrop = backdrop,
+            onDismiss = { activeHelpDialog = null },
+            onDismissFinished = { helpDialogCache.last = null },
+        )
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -509,6 +525,7 @@ private fun TipsyMuseRoot() {
                     topPadding = padding,
                     onScrolledChanged = { isSettingsScrolled = it },
                     onUpdateDefaults = { transform -> repo.updateSettings(transform) },
+                    onShowHelp = { title, summary -> activeHelpDialog = title to summary },
                     onReprocessAll = {
                         scope.launch {
                             val currentSettings = repo.settings.value

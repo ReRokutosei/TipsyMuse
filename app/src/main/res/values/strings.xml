@@ -14,6 +14,7 @@
     <string name="action_delete">Delete</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_back">Back</string>
+    <string name="action_ok">Got it</string>
 
     <!-- Library -->
     <string name="library_count">%1$d / %2$d active</string>
@@ -178,6 +179,13 @@
     <string name="settings_reprocessing">Rendering %1$d / %2$d</string>
     <string name="settings_clear_logs">Clear logs</string>
     <string name="settings_logs_empty">Empty</string>
+    <string name="settings_picker_mode_help">System uses Android Photo Picker without media permissions. Built-in adds album switching, sort/group, and filename search, requiring photo access.</string>
+    <string name="settings_fit_policy_help" formatted="false">Auto uses Pad for wide images, when crop keeps under 63% area, or when subject retention falls below threshold (80% U2Netp, 72% heuristic).\nPad keeps the full frame; Crop fills the screen.\nApplies to new imports and Re-render all.</string>
+    <string name="settings_backdrop_help">Applies to Pad mode only.\nGradient: top and bottom edge hues.\nSolid: dominant edge hue.\nBlur: blurred source with tinted scrim.</string>
+    <string name="settings_desaturate_help">Reduces backdrop color saturation. Higher values shift toward neutral gray.</string>
+    <string name="settings_onnx_help">Bundled U2Netp ONNX model (4.4 MB). Runs locally during import and re-render only; zero overhead during rotation.\nGenerates a foreground mask for subject-aware cropping and edge color sampling. Disabling falls back to heuristics.</string>
+    <string name="settings_seam_soften_help">Adds a subtle shadow and hairline border around padded images to soften the seam.</string>
+    <string name="settings_reprocess_help">Re-analyzes and re-renders all originals using current defaults. Overwrites per-image framing and backdrop settings; keeps rotation toggle and last-shown time.</string>
 
     <!-- Notification -->
     <string name="notif_channel_name">Wallpaper rotation</string>

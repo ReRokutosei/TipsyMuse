@@ -8,9 +8,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,14 +26,26 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import elfy.tipsy.muse.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Help
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.TextStyles
@@ -150,6 +164,72 @@ private fun opaqueCompositeOver(fg: Color, bg: Color): Color {
 
 /** Full-capsule corner radius used for pill buttons across the app. */
 val PillCornerRadius = 999.dp
+
+@Composable
+internal fun SettingsHelpButton(
+    title: String,
+    summary: String,
+    onShowHelp: (String, String) -> Unit,
+    modifier: Modifier = Modifier,
+    symbol: VariableSymbol = MiuixIcons.Symbol.Help,
+) {
+    IconButton(
+        onClick = { onShowHelp(title, summary) },
+        modifier = modifier.size(28.dp),
+    ) {
+        Icon(
+            painter = rememberSymbolPainter(symbol),
+            contentDescription = title,
+            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+@Composable
+internal fun InfoOverlayDialog(
+    title: String,
+    summary: String,
+    onDismiss: () -> Unit,
+    backdrop: Backdrop?,
+    show: Boolean = true,
+    onDismissFinished: (() -> Unit)? = null,
+    buttonText: String = stringResource(R.string.action_ok),
+    summaryAlign: TextAlign = TextAlign.Start,
+) {
+    GlassDialog(
+        show = show,
+        backdrop = backdrop,
+        title = title,
+        onDismissRequest = onDismiss,
+        onDismissFinished = onDismissFinished,
+        content = {
+            Column {
+                if (summary.isNotEmpty()) {
+                    Text(
+                        text = summary,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 16.dp),
+                        style = MiuixTheme.textStyles.body1,
+                        color = MiuixTheme.colorScheme.onSurfaceSecondary,
+                        textAlign = summaryAlign,
+                    )
+                }
+                Row {
+                    GlassDialogButton(
+                        onClick = onDismiss,
+                        cornerRadius = PillCornerRadius,
+                        modifier = Modifier.weight(1f),
+                        role = GlassDialogButtonRole.Primary,
+                    ) {
+                        Text(text = buttonText, style = MiuixTheme.textStyles.button)
+                    }
+                }
+            }
+        },
+    )
+}
 
 /**
  * Harmonized 4-tier typographic scale (19 / 15 / 13 / 11 sp) tuned for elevated
