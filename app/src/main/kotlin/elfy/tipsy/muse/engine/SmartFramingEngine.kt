@@ -22,13 +22,6 @@ data class FramingAnalysis(
     val usedFaceDetector: Boolean,
 )
 
-/**
- * Seam for additional local detectors (e.g., anime face detection).
- */
-fun interface SubjectImportanceProvider {
-    fun importanceMap(thumb: Bitmap): FloatArray?
-}
-
 object SmartFramingEngine {
     fun analyze(
         context: Context,
