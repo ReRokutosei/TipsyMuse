@@ -44,6 +44,7 @@ import elfy.tipsy.muse.rotation.RotationEngine
 import elfy.tipsy.muse.rotation.RotationScheduler
 import elfy.tipsy.muse.ui.EditorScreen
 import elfy.tipsy.muse.ui.EmbeddedMediaPickerScreen
+import elfy.tipsy.muse.ui.LauncherIconRotator
 import elfy.tipsy.muse.ui.LibraryScreen
 import elfy.tipsy.muse.ui.RotationScreen
 import elfy.tipsy.muse.ui.SettingsScreen
@@ -124,6 +125,13 @@ class MainActivity : ComponentActivity() {
                     TipsyMuseRoot()
                 }
             }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) {
+            LauncherIconRotator.rotateDailyIfNeeded(this)
         }
     }
 }
