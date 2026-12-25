@@ -44,7 +44,6 @@ import elfy.tipsy.muse.rotation.RotationEngine
 import elfy.tipsy.muse.rotation.RotationScheduler
 import elfy.tipsy.muse.ui.EditorScreen
 import elfy.tipsy.muse.ui.EmbeddedMediaPickerScreen
-import elfy.tipsy.muse.ui.InfoOverlayDialog
 import elfy.tipsy.muse.ui.LibraryScreen
 import elfy.tipsy.muse.ui.RotationScreen
 import elfy.tipsy.muse.ui.SettingsScreen
@@ -82,7 +81,6 @@ import java.io.File
 private enum class MainTab(@StringRes val labelRes: Int, val symbol: VariableSymbol) {
     LIBRARY(R.string.tab_library, MiuixIcons.Symbol.Image),
     ROTATION(R.string.tab_rotation, MiuixIcons.Symbol.LockScreen),
-    SETTINGS(R.string.tab_settings, MiuixIcons.Symbol.AppSettings),
 }
 
 class MainActivity : ComponentActivity() {
@@ -142,6 +140,7 @@ private fun TipsyMuseRoot() {
     val phoneAspect = remember(screen) { screen.x.toFloat() / screen.y.toFloat() }
 
     var activeTab by rememberSaveable { mutableStateOf(MainTab.LIBRARY) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     var carouselWallId by rememberSaveable { mutableStateOf<String?>(null) }
     var carouselPage by rememberSaveable { mutableIntStateOf(0) }
     var editingWallId by remember { mutableStateOf<String?>(null) }
@@ -253,6 +252,57 @@ private fun TipsyMuseRoot() {
         return
     }
 
+    if (showSettings) {
+        SettingsScreen(
+            settings = settings,
+            logs = logs,
+            busyText = busyText,
+            onBack = { showSettings = false },
+            onUpdateDefaults = { transform -> repo.updateSettings(transform) },
+            onReprocessAll = {
+                scope.launch {
+                    val currentSettings = repo.settings.value
+                    val snapshot = repo.walls.value
+                    snapshot.forEachIndexed { idx, wall ->
+                        busyText = context.getString(R.string.settings_reprocessing, idx + 1, snapshot.size)
+                        withContext(Dispatchers.IO) {
+                            runCatching {
+                                val (colors, framing) = ImageStore.analyzeWithOptionalOnnx(
+                                    context = context,
+                                    originalPath = wall.originalPath,
+                                    targetRatio = phoneAspect,
+                                    settings = currentSettings,
+                                )
+                                val updated = wall.copy(
+                                    fitMode = framing.recommendedMode,
+                                    backdropStyle = currentSettings.defaultBackdropStyle,
+                                    cropOffsetX = framing.cropOffsetX,
+                                    cropOffsetY = framing.cropOffsetY,
+                                    topColorArgb = colors.rawTop,
+                                    bottomColorArgb = colors.rawBottom,
+                                    solidColorArgb = colors.rawSolid,
+                                    desaturateAmount = currentSettings.defaultDesaturate,
+                                    seamSoften = currentSettings.defaultSeamSoften,
+                                    autoReason = framing.reason,
+                                    usedOnnxMask = framing.usedOnnxMask,
+                                    renderVersion = wall.renderVersion + 1,
+                                )
+                                WallpaperRenderer.renderAndSaveFull(context, updated, File(updated.renderedPath))
+                                repo.updateWall(updated)
+                            }.onFailure { e ->
+                                repo.log("Reprocess failed ${wall.displayName}: ${e.message}")
+                            }
+                        }
+                    }
+                    busyText = null
+                    repo.log("Reprocessed ${snapshot.size} items")
+                }
+            },
+            onClearLogs = { repo.clearLogs() },
+        )
+        return
+    }
+
     // Intercept system back gesture to exit multi-select mode cleanly
     BackHandler(enabled = selectionMode) {
         selectionMode = false
@@ -261,19 +311,11 @@ private fun TipsyMuseRoot() {
 
     val isSelectingLibrary = activeTab == MainTab.LIBRARY && selectionMode
     val backdrop = rememberLayerBackdrop()
-    var activeHelpDialog by remember { mutableStateOf<Pair<String, String>?>(null) }
-    val helpDialogCache = remember { object { var last: Pair<String, String>? = null } }
-    if (activeHelpDialog != null) {
-        helpDialogCache.last = activeHelpDialog
-    }
-    val displayHelpDialog = activeHelpDialog ?: helpDialogCache.last
     var isLibraryScrolled by remember { mutableStateOf(false) }
     var isRotationScrolled by remember { mutableStateOf(false) }
-    var isSettingsScrolled by remember { mutableStateOf(false) }
     val isContentScrolled = when (activeTab) {
         MainTab.LIBRARY -> settings.libraryLayoutMode == LibraryLayoutMode.WATERFALL && isLibraryScrolled
         MainTab.ROTATION -> isRotationScrolled
-        MainTab.SETTINGS -> isSettingsScrolled
     }
 
     val navItems = MainTab.entries.map { tab ->
@@ -347,7 +389,6 @@ private fun TipsyMuseRoot() {
                         when (activeTab) {
                             MainTab.LIBRARY -> R.string.tab_library
                             MainTab.ROTATION -> R.string.tab_rotation
-                            MainTab.SETTINGS -> R.string.tab_settings
                         },
                     ),
                     expandable = false,
@@ -378,6 +419,15 @@ private fun TipsyMuseRoot() {
                                     modifier = Modifier.size(21.dp),
                                 )
                             }
+                            GlassIconButton(
+                                onClick = { showSettings = true },
+                            ) {
+                                Icon(
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.AppSettings),
+                                    contentDescription = stringResource(R.string.tab_settings),
+                                    modifier = Modifier.size(21.dp),
+                                )
+                            }
                         }
                     },
                 )
@@ -398,19 +448,11 @@ private fun TipsyMuseRoot() {
                         }
                     },
                     backdrop = backdrop,
-                    modifier = Modifier.padding(horizontal = 24.dp),
+                    modifier = Modifier.padding(horizontal = 48.dp),
                 )
             }
         },
     ) { padding ->
-        InfoOverlayDialog(
-            show = activeHelpDialog != null,
-            title = displayHelpDialog?.first.orEmpty(),
-            summary = displayHelpDialog?.second.orEmpty(),
-            backdrop = backdrop,
-            onDismiss = { activeHelpDialog = null },
-            onDismissFinished = { helpDialogCache.last = null },
-        )
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -516,56 +558,6 @@ private fun TipsyMuseRoot() {
                             }
                         }
                     },
-                )
-
-                MainTab.SETTINGS -> SettingsScreen(
-                    settings = settings,
-                    logs = logs,
-                    busyText = busyText,
-                    topPadding = padding,
-                    onScrolledChanged = { isSettingsScrolled = it },
-                    onUpdateDefaults = { transform -> repo.updateSettings(transform) },
-                    onShowHelp = { title, summary -> activeHelpDialog = title to summary },
-                    onReprocessAll = {
-                        scope.launch {
-                            val currentSettings = repo.settings.value
-                            val snapshot = repo.walls.value
-                            snapshot.forEachIndexed { idx, wall ->
-                                busyText = context.getString(R.string.settings_reprocessing, idx + 1, snapshot.size)
-                                withContext(Dispatchers.IO) {
-                                    runCatching {
-                                        val (colors, framing) = ImageStore.analyzeWithOptionalOnnx(
-                                            context = context,
-                                            originalPath = wall.originalPath,
-                                            targetRatio = phoneAspect,
-                                            settings = currentSettings,
-                                        )
-                                        val updated = wall.copy(
-                                            fitMode = framing.recommendedMode,
-                                            backdropStyle = currentSettings.defaultBackdropStyle,
-                                            cropOffsetX = framing.cropOffsetX,
-                                            cropOffsetY = framing.cropOffsetY,
-                                            topColorArgb = colors.rawTop,
-                                            bottomColorArgb = colors.rawBottom,
-                                            solidColorArgb = colors.rawSolid,
-                                            desaturateAmount = currentSettings.defaultDesaturate,
-                                            seamSoften = currentSettings.defaultSeamSoften,
-                                            autoReason = framing.reason,
-                                            usedOnnxMask = framing.usedOnnxMask,
-                                            renderVersion = wall.renderVersion + 1,
-                                        )
-                                        WallpaperRenderer.renderAndSaveFull(context, updated, File(updated.renderedPath))
-                                        repo.updateWall(updated)
-                                    }.onFailure { e ->
-                                        repo.log("Reprocess failed ${wall.displayName}: ${e.message}")
-                                    }
-                                }
-                            }
-                            busyText = null
-                            repo.log("Reprocessed ${snapshot.size} items")
-                        }
-                    },
-                    onClearLogs = { repo.clearLogs() },
                 )
             }
         }

@@ -9,11 +9,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,12 +28,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,7 +45,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import elfy.tipsy.muse.R
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Slider
@@ -47,9 +58,15 @@ import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
+import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
+import top.yukonga.miuix.kmp.glass.GlassPopupItem
+import top.yukonga.miuix.kmp.glass.GlassPopupSizing
+import top.yukonga.miuix.kmp.glass.GlassPopupVisuals
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.ExpandMore2
 import top.yukonga.miuix.kmp.icon.symbol.Help
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
@@ -58,6 +75,7 @@ import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.TextStyles
 import top.yukonga.miuix.kmp.theme.defaultTextStyles
+import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.PopupLayout
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -246,6 +264,125 @@ private fun SliderStepButton(
     }
 }
 
+@Composable
+internal fun WeightedGlassDropdownPreference(
+    title: String,
+    items: List<String>,
+    selectedIndex: Int,
+    backdrop: Backdrop?,
+    onSelectedIndexChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    summary: String? = null,
+    startAction: @Composable (() -> Unit)? = null,
+    insideMargin: PaddingValues = BasicComponentDefaults.InsideMargin,
+    sizing: GlassPopupSizing = GlassPopupSizing(),
+    visuals: GlassPopupVisuals = GlassPopupDefaults.visuals(),
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val mounted = remember { mutableStateOf(false) }
+    var anchorBounds by remember { mutableStateOf<Rect?>(null) }
+    val actualEnabled = enabled && items.isNotEmpty()
+    val hapticFeedback = LocalHapticFeedback.current
+    val actionColor = if (actualEnabled) {
+        MiuixTheme.colorScheme.onSurfaceVariantActions
+    } else {
+        MiuixTheme.colorScheme.disabledOnSecondaryVariant
+    }
+
+    LaunchedEffect(expanded) {
+        if (!expanded && mounted.value) {
+            delay(320)
+            if (!expanded) mounted.value = false
+        }
+    }
+    LaunchedEffect(actualEnabled) {
+        if (!actualEnabled) expanded = false
+    }
+
+    BasicComponent(
+        modifier = modifier,
+        title = title,
+        summary = summary,
+        startAction = startAction,
+        endActions = {
+            Row(
+                modifier = Modifier.onGloballyPositioned { coords ->
+                    anchorBounds = coords.boundsInWindow()
+                },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val value = items.getOrNull(selectedIndex)
+                if (!value.isNullOrEmpty()) {
+                    Text(
+                        text = value,
+                        modifier = Modifier
+                            .padding(end = 4.dp)
+                            .weight(1f, fill = false),
+                        fontSize = MiuixTheme.textStyles.body2.fontSize,
+                        color = actionColor,
+                        textAlign = TextAlign.End,
+                    )
+                }
+                Icon(
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.ExpandMore2, weight = SymbolWeights.Demibold),
+                    contentDescription = null,
+                    tint = actionColor,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        },
+        insideMargin = insideMargin,
+        onClick = {
+            val next = !expanded
+            expanded = next
+            if (next) {
+                mounted.value = true
+                hapticFeedback.performHapticFeedback(HapticFeedbackType.ContextClick)
+            }
+        },
+        role = Role.DropdownList,
+        holdDownState = mounted.value,
+        enabled = actualEnabled,
+    )
+
+    if (!mounted.value) return
+
+    PopupLayout(
+        visible = mounted,
+        enableWindowDim = false,
+        enableBackHandler = false,
+        enterTransition = EnterTransition.None,
+        exitTransition = ExitTransition.None,
+        renderInRootScaffold = true,
+    ) {
+        val bounds = anchorBounds
+        val show = expanded && actualEnabled
+        if (show && bounds == null) return@PopupLayout
+        Box(modifier = Modifier.fillMaxSize()) {
+            GlassDropdownPopup(
+                show = show,
+                onDismissRequest = { expanded = false },
+                anchorBounds = bounds ?: Rect.Zero,
+                backdrop = backdrop,
+                sizing = sizing,
+                visuals = visuals,
+            ) {
+                items.forEachIndexed { index, item ->
+                    GlassPopupItem(
+                        text = item,
+                        selected = selectedIndex == index,
+                        onClick = {
+                            hapticFeedback.performHapticFeedback(HapticFeedbackType.Confirm)
+                            expanded = false
+                            onSelectedIndexChange(index)
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 internal fun SettingsHelpButton(
@@ -307,6 +444,47 @@ internal fun InfoOverlayDialog(
                     ) {
                         Text(text = buttonText, style = MiuixTheme.textStyles.button)
                     }
+                }
+            }
+        },
+    )
+}
+
+@Composable
+internal fun ConfirmOverlayDialog(
+    title: String,
+    summary: String,
+    confirmText: String,
+    cancelText: String = stringResource(R.string.action_cancel),
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    backdrop: Backdrop?,
+    show: Boolean = true,
+    onDismissFinished: (() -> Unit)? = null,
+) {
+    GlassDialog(
+        show = show,
+        backdrop = backdrop,
+        title = title,
+        summary = summary,
+        onDismissRequest = onDismiss,
+        onDismissFinished = onDismissFinished,
+        content = {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GlassDialogButton(
+                    onClick = onDismiss,
+                    cornerRadius = PillCornerRadius,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(text = cancelText, style = MiuixTheme.textStyles.button)
+                }
+                GlassDialogButton(
+                    onClick = onConfirm,
+                    cornerRadius = PillCornerRadius,
+                    modifier = Modifier.weight(1f),
+                    role = GlassDialogButtonRole.Primary,
+                ) {
+                    Text(text = confirmText, style = MiuixTheme.textStyles.button)
                 }
             }
         },

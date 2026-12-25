@@ -165,25 +165,28 @@
     <string name="rotation_request_doze">忽略电池优化</string>
 
     <!-- Settings -->
-    <string name="settings_section_defaults">默认规则</string>
-    <string name="settings_section_batch">批量操作</string>
+    <string name="settings_section_import">导入</string>
+    <string name="settings_section_framing">构图与背景</string>
+    <string name="settings_section_engine">识别引擎</string>
+    <string name="settings_section_maintenance">维护</string>
     <string name="settings_section_logs">运行日志</string>
     <string name="settings_fit_policy">构图策略</string>
     <string name="settings_backdrop">背景风格</string>
     <string name="settings_desaturate">背景降饱和</string>
     <string name="settings_seam_soften">接缝柔化</string>
+    <string name="settings_seam_soften_summary">为留边外缘叠加阴影与细边</string>
     <string name="settings_onnx">主体识别模型</string>
     <string name="settings_onnx_summary">U2Netp 显著性与取色遮罩</string>
     <string name="settings_reprocess">重排全部</string>
+    <string name="settings_reprocess_summary">按默认规则重算并重绘全部原图</string>
+    <string name="settings_reprocess_confirm_title">确认重排全部壁纸？</string>
+    <string name="settings_reprocess_confirm_action">重排</string>
     <string name="settings_reprocessing">重排中 %1$d / %2$d</string>
     <string name="settings_clear_logs">清空</string>
     <string name="settings_logs_empty">暂无记录</string>
-    <string name="settings_picker_mode_help">「系统」使用 Android Photo Picker，无需相册权限；「内置」支持相册切换、排序分组与文件名搜索，需授予照片访问权限。</string>
+    <string name="settings_logs_count">%1$d 条</string>
     <string name="settings_fit_policy_help" formatted="false">「自动」在以下情况采用留边：原图偏宽、裁切保留面积低于 63%，或主体保留率低于阈值（U2Netp 80%，启发式 72%）。\n「留边」保留完整画面并填充背景；「裁切」铺满屏幕。\n更改仅作用于新导入图片与「重排全部」。</string>
-    <string name="settings_backdrop_help">仅留边模式生效。\n「双色渐变」：上下边缘主色过渡。\n「纯色」：边缘主导色填充。\n「柔焦蒙版」：原图模糊后叠加低饱和蒙版。</string>
-    <string name="settings_desaturate_help">降低背景采集色的饱和度。数值越高，背景越偏中性灰。</string>
-    <string name="settings_onnx_help">内置 U2Netp ONNX 模型（4.4 MB），仅在导入与重排时本地推理，轮换阶段无额外开销。\n用于生成前景遮罩，辅助裁切避开主体并在取色时剔除前景。关闭后改用边缘与饱和度启发式算法。</string>
-    <string name="settings_seam_soften_help">在留边画面外缘叠加阴影与细边，弱化图片与背景的接缝。</string>
+    <string name="settings_onnx_help">内置 U2Netp ONNX 模型，仅在导入与重排时本地推理，轮换阶段无额外开销。\n用于生成前景遮罩，辅助裁切避开主体并在取色时剔除前景。关闭后改用边缘与饱和度启发式算法。</string>
     <string name="settings_reprocess_help">按当前默认规则重算并重绘所有原图，覆盖单图构图与背景参数；保留轮换开关与上次展示时间。</string>
 
     <!-- Notification -->

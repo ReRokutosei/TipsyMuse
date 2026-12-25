@@ -165,25 +165,28 @@
     <string name="rotation_request_doze">Allow background run</string>
 
     <!-- Settings -->
-    <string name="settings_section_defaults">Defaults</string>
-    <string name="settings_section_batch">Batch</string>
+    <string name="settings_section_import">Import</string>
+    <string name="settings_section_framing">Framing &amp; backdrop</string>
+    <string name="settings_section_engine">Subject detection</string>
+    <string name="settings_section_maintenance">Maintenance</string>
     <string name="settings_section_logs">Logs</string>
     <string name="settings_fit_policy">Framing</string>
     <string name="settings_backdrop">Backdrop</string>
     <string name="settings_desaturate">Mute backdrop</string>
     <string name="settings_seam_soften">Soft shadow</string>
+    <string name="settings_seam_soften_summary">Edge shadow and border for padded images</string>
     <string name="settings_onnx">Subject model</string>
     <string name="settings_onnx_summary">U2Netp saliency and edge mask</string>
     <string name="settings_reprocess">Re-render all</string>
+    <string name="settings_reprocess_summary">Re-apply defaults to all originals</string>
+    <string name="settings_reprocess_confirm_title">Re-render all wallpapers?</string>
+    <string name="settings_reprocess_confirm_action">Re-render</string>
     <string name="settings_reprocessing">Rendering %1$d / %2$d</string>
     <string name="settings_clear_logs">Clear logs</string>
     <string name="settings_logs_empty">Empty</string>
-    <string name="settings_picker_mode_help">System uses Android Photo Picker without media permissions. Built-in adds album switching, sort/group, and filename search, requiring photo access.</string>
+    <string name="settings_logs_count">%1$d entries</string>
     <string name="settings_fit_policy_help" formatted="false">Auto uses Pad for wide images, when crop keeps under 63% area, or when subject retention falls below threshold (80% U2Netp, 72% heuristic).\nPad keeps the full frame; Crop fills the screen.\nApplies to new imports and Re-render all.</string>
-    <string name="settings_backdrop_help">Applies to Pad mode only.\nGradient: top and bottom edge hues.\nSolid: dominant edge hue.\nBlur: blurred source with tinted scrim.</string>
-    <string name="settings_desaturate_help">Reduces backdrop color saturation. Higher values shift toward neutral gray.</string>
-    <string name="settings_onnx_help">Bundled U2Netp ONNX model (4.4 MB). Runs locally during import and re-render only; zero overhead during rotation.\nGenerates a foreground mask for subject-aware cropping and edge color sampling. Disabling falls back to heuristics.</string>
-    <string name="settings_seam_soften_help">Adds a subtle shadow and hairline border around padded images to soften the seam.</string>
+    <string name="settings_onnx_help">Bundled U2Netp ONNX model. Runs locally during import and re-render only; zero overhead during rotation.\nGenerates a foreground mask for subject-aware cropping and edge color sampling. Disabling falls back to heuristics.</string>
     <string name="settings_reprocess_help">Re-analyzes and re-renders all originals using current defaults. Overwrites per-image framing and backdrop settings; keeps rotation toggle and last-shown time.</string>
 
     <!-- Notification -->
