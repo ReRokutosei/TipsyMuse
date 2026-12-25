@@ -82,7 +82,7 @@ data class WallRecipe(
     val seamSoften: Boolean = true,
     val enabled: Boolean = true,
     val autoReason: String = "",
-    val usedOnnxMask: Boolean = false,
+    val usedFaceDetector: Boolean = false,
     val addedAt: Long = System.currentTimeMillis(),
     val lastShownAt: Long = 0L,
     val renderVersion: Int = 1,
@@ -104,7 +104,7 @@ data class AppSettings(
     val defaultBackdropStyle: BackdropStyle = BackdropStyle.VERTICAL_GRADIENT,
     val defaultDesaturate: Float = 0.25f,
     val defaultSeamSoften: Boolean = true,
-    val useOnnxSubjectDetection: Boolean = true,
+    val useAnimeFaceDetection: Boolean = true,
     val pickerMode: PickerMode = PickerMode.SYSTEM,
     val libraryLayoutMode: LibraryLayoutMode = LibraryLayoutMode.WATERFALL,
 )

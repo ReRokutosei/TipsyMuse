@@ -19,11 +19,11 @@ data class FramingAnalysis(
     val keptAreaRatio: Float,
     val keptEnergyRatio: Float,
     val reason: String,
-    val usedOnnxMask: Boolean,
+    val usedFaceDetector: Boolean,
 )
 
 /**
- * Seam for additional local detectors (e.g., anime face detection ONNX).
+ * Seam for additional local detectors (e.g., anime face detection).
  */
 fun interface SubjectImportanceProvider {
     fun importanceMap(thumb: Bitmap): FloatArray?
@@ -35,21 +35,18 @@ object SmartFramingEngine {
         thumb: Bitmap,
         targetRatio: Float,
         policy: ImportFitPolicy,
-        onnxMask: FloatArray? = null,
+        faceMask: FloatArray? = null,
     ): FramingAnalysis {
         val w = thumb.width
         val h = thumb.height
         val srcRatio = w.toFloat() / h.toFloat()
         val heuristic = computeHeuristicSaliency(thumb)
-        val hasOnnx = onnxMask != null && onnxMask.size == w * h
+        val hasFaces = faceMask != null && faceMask.size == w * h
 
-        // Blend U2Netp foreground mask (strong weight) with mild edge saliency for tie-breaking
-        val map = if (hasOnnx) {
+        // When anime faces are detected, prioritize face/head/torso importance strongly.
+        val map = if (hasFaces) {
             FloatArray(w * h) { i ->
-                val m = onnxMask[i]
-                // Emphasize confident subject regions (>0.25) while keeping gentle edge tie-break
-                val subject = if (m > 0.25f) m * m else m * 0.15f
-                subject * 0.90f + heuristic[i] * 0.10f
+                faceMask[i] * 0.88f + heuristic[i] * 0.12f
             }
         } else {
             heuristic
@@ -126,9 +123,9 @@ object SmartFramingEngine {
 
         val areaPct = (keptAreaRatio * 100f).roundToInt()
         val energyPct = (keptEnergyRatio * 100f).roundToInt()
-        val subjectCutoff = if (hasOnnx) 0.80f else 0.72f
+        val subjectCutoff = if (hasFaces) 0.78f else 0.72f
         val engineTag = context.getString(
-            if (hasOnnx) R.string.reason_tag_onnx else R.string.reason_tag_heuristic,
+            if (hasFaces) R.string.reason_tag_face else R.string.reason_tag_heuristic,
         )
 
         val (mode, baseReason) = when (policy) {
@@ -149,7 +146,7 @@ object SmartFramingEngine {
             keptAreaRatio = keptAreaRatio,
             keptEnergyRatio = keptEnergyRatio,
             reason = "$baseReason $engineTag",
-            usedOnnxMask = hasOnnx,
+            usedFaceDetector = hasFaces,
         )
     }
 

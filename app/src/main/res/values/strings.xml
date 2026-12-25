@@ -115,7 +115,7 @@
     <string name="reason_area_low">Crop keeps %1$d%% area, padded</string>
     <string name="reason_subject_low">Crop cuts subject, padded</string>
     <string name="reason_crop_ok">Crop keeps %1$d%% subject</string>
-    <string name="reason_tag_onnx">U2Netp</string>
+    <string name="reason_tag_face">Face</string>
     <string name="reason_tag_heuristic">Heuristic</string>
 
     <!-- Editor -->
@@ -167,7 +167,7 @@
     <!-- Settings -->
     <string name="settings_section_import">Import</string>
     <string name="settings_section_framing">Framing &amp; backdrop</string>
-    <string name="settings_section_engine">Subject detection</string>
+    <string name="settings_section_engine">Detection</string>
     <string name="settings_section_maintenance">Maintenance</string>
     <string name="settings_section_logs">Logs</string>
     <string name="settings_fit_policy">Framing</string>
@@ -175,8 +175,8 @@
     <string name="settings_desaturate">Mute backdrop</string>
     <string name="settings_seam_soften">Soft shadow</string>
     <string name="settings_seam_soften_summary">Edge shadow and border for padded images</string>
-    <string name="settings_onnx">Subject model</string>
-    <string name="settings_onnx_summary">U2Netp saliency and edge mask</string>
+    <string name="settings_face_detect">Anime face detection</string>
+    <string name="settings_face_detect_summary">Head-aware framing</string>
     <string name="settings_reprocess">Re-render all</string>
     <string name="settings_reprocess_summary">Re-apply defaults to all originals</string>
     <string name="settings_reprocess_confirm_title">Re-render all wallpapers?</string>
@@ -185,9 +185,13 @@
     <string name="settings_clear_logs">Clear logs</string>
     <string name="settings_logs_empty">Empty</string>
     <string name="settings_logs_count">%1$d entries</string>
-    <string name="settings_fit_policy_help" formatted="false">Auto uses Pad for wide images, when crop keeps under 63% area, or when subject retention falls below threshold (80% U2Netp, 72% heuristic).\nPad keeps the full frame; Crop fills the screen.\nApplies to new imports and Re-render all.</string>
-    <string name="settings_onnx_help">Bundled U2Netp ONNX model. Runs locally during import and re-render only; zero overhead during rotation.\nGenerates a foreground mask for subject-aware cropping and edge color sampling. Disabling falls back to heuristics.</string>
+    <string name="settings_fit_policy_help" formatted="false">Auto uses Pad for wide images, when crop keeps under 63% area, or when subject retention falls below threshold (78% face, 72% heuristic).\nPad keeps the full frame; Crop fills the screen.\nApplies to new imports and Re-render all.</string>
+    <string name="settings_face_detect_help">Runs locally during import and re-render only.\nPrioritizes detected anime faces and shoulders, falling back to heuristics otherwise.</string>
     <string name="settings_reprocess_help">Re-analyzes and re-renders all originals using current defaults. Overwrites per-image framing and backdrop settings; keeps rotation toggle and last-shown time.</string>
+
+    <!-- About -->
+    <string name="app_icon_about_title">About App Icons</string>
+    <string name="app_icon_about_body">This app is a personal, non-commercial project and is not affiliated with miHoYo / HoYoverse.\n\nThese non-commercial fan-made launcher and notification icons are adapted from the emblem and color palettes of Elysia (Herrscher of Human: Ego) from Honkai Impact 3rd. All character rights, designs, and related intellectual property belong to miHoYo / HoYoverse.\n\nThese icons are for display within this project only, excluded from any source code license, and must not be extracted, used commercially, or redistributed.</string>
 
     <!-- Notification -->
     <string name="notif_channel_name">Wallpaper rotation</string>

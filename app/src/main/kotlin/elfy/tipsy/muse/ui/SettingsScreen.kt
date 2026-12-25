@@ -293,11 +293,11 @@ fun SettingsScreen(
             item {
                 Card(modifier = Modifier.fillMaxWidth()) {
                     SwitchPreferenceWithHelp(
-                        title = stringResource(R.string.settings_onnx),
-                        summary = stringResource(R.string.settings_onnx_summary),
-                        helpSummary = stringResource(R.string.settings_onnx_help),
-                        checked = settings.useOnnxSubjectDetection,
-                        onCheckedChange = { checked -> onUpdateDefaults { it.copy(useOnnxSubjectDetection = checked) } },
+                        title = stringResource(R.string.settings_face_detect),
+                        summary = stringResource(R.string.settings_face_detect_summary),
+                        helpSummary = stringResource(R.string.settings_face_detect_help),
+                        checked = settings.useAnimeFaceDetection,
+                        onCheckedChange = { checked -> onUpdateDefaults { it.copy(useAnimeFaceDetection = checked) } },
                         onShowHelp = { title, summary -> activeHelpDialog = title to summary },
                     )
                 }

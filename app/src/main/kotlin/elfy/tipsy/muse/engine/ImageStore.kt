@@ -1,6 +1,7 @@
 package elfy.tipsy.muse.engine
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -9,35 +10,50 @@ import elfy.tipsy.muse.model.WallRecipe
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 object ImageStore {
     fun originalsDir(context: Context): File = File(context.filesDir, "originals").apply { mkdirs() }
     fun renderedDir(context: Context): File = File(context.filesDir, "rendered").apply { mkdirs() }
 
-    fun analyzeWithOptionalOnnx(
+    fun analyzeWithOptionalFaceDetection(
         context: Context,
         originalPath: String,
         targetRatio: Float,
         settings: AppSettings,
     ): Pair<ExtractedColors, FramingAnalysis> {
-        val thumb = WallpaperRenderer.decodeThumbnail(originalPath, maxEdge = 180)
+        val detectBitmap = WallpaperRenderer.decodeThumbnail(originalPath, maxEdge = 320)
+        val thumb = if (max(detectBitmap.width, detectBitmap.height) > 180) {
+            val scale = 180f / max(detectBitmap.width, detectBitmap.height).toFloat()
+            Bitmap.createScaledBitmap(
+                detectBitmap,
+                max(1, (detectBitmap.width * scale).roundToInt()),
+                max(1, (detectBitmap.height * scale).roundToInt()),
+                true,
+            )
+        } else {
+            detectBitmap
+        }
         return try {
-            val mask = if (settings.useOnnxSubjectDetection) {
-                OnnxSubjectDetector.detectMask(context, thumb, thumb.width, thumb.height)
+            val faceMask = if (settings.useAnimeFaceDetection) {
+                val faces = AnimeFaceDetector.detectFaces(context, detectBitmap)
+                AnimeFaceDetector.buildImportanceMap(faces, thumb.width, thumb.height)
             } else {
                 null
             }
-            val colors = ColorExtractor.extract(thumb, subjectMask = mask)
+            val colors = ColorExtractor.extract(thumb, subjectMask = faceMask)
             val framing = SmartFramingEngine.analyze(
                 context = context,
                 thumb = thumb,
                 targetRatio = targetRatio,
                 policy = settings.defaultFitPolicy,
-                onnxMask = mask,
+                faceMask = faceMask,
             )
             colors to framing
         } finally {
-            thumb.recycle()
+            if (thumb !== detectBitmap) thumb.recycle()
+            detectBitmap.recycle()
         }
     }
 
@@ -66,7 +82,7 @@ object ImageStore {
         val srcH = if (swapped) bounds.outWidth else bounds.outHeight
         rot.recycle()
 
-        val (colors, framing) = analyzeWithOptionalOnnx(
+        val (colors, framing) = analyzeWithOptionalFaceDetection(
             context = context,
             originalPath = originalFile.absolutePath,
             targetRatio = targetRatio,
@@ -94,7 +110,7 @@ object ImageStore {
             seamSoften = settings.defaultSeamSoften,
             enabled = true,
             autoReason = framing.reason,
-            usedOnnxMask = framing.usedOnnxMask,
+            usedFaceDetector = framing.usedFaceDetector,
         )
 
         WallpaperRenderer.renderAndSaveFull(context, recipe, renderedFile)

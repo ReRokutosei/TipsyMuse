@@ -44,6 +44,7 @@ import elfy.tipsy.muse.rotation.RotationEngine
 import elfy.tipsy.muse.rotation.RotationScheduler
 import elfy.tipsy.muse.ui.EditorScreen
 import elfy.tipsy.muse.ui.EmbeddedMediaPickerScreen
+import elfy.tipsy.muse.ui.InfoOverlayDialog
 import elfy.tipsy.muse.ui.LauncherIconRotator
 import elfy.tipsy.muse.ui.LibraryScreen
 import elfy.tipsy.muse.ui.RotationScreen
@@ -67,7 +68,8 @@ import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.GridView
 import top.yukonga.miuix.kmp.icon.symbol.Image
-import top.yukonga.miuix.kmp.icon.symbol.LockScreen
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.MagicClone
 import top.yukonga.miuix.kmp.icon.symbol.SelectAll
 import top.yukonga.miuix.kmp.icon.symbol.Slideshow
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
@@ -81,7 +83,7 @@ import java.io.File
 
 private enum class MainTab(@StringRes val labelRes: Int, val symbol: VariableSymbol) {
     LIBRARY(R.string.tab_library, MiuixIcons.Symbol.Image),
-    ROTATION(R.string.tab_rotation, MiuixIcons.Symbol.LockScreen),
+    ROTATION(R.string.tab_rotation, MiuixIcons.Symbol.MagicClone),
 }
 
 class MainActivity : ComponentActivity() {
@@ -149,6 +151,7 @@ private fun TipsyMuseRoot() {
 
     var activeTab by rememberSaveable { mutableStateOf(MainTab.LIBRARY) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showAboutIcons by remember { mutableStateOf(false) }
     var carouselWallId by rememberSaveable { mutableStateOf<String?>(null) }
     var carouselPage by rememberSaveable { mutableIntStateOf(0) }
     var editingWallId by remember { mutableStateOf<String?>(null) }
@@ -170,7 +173,7 @@ private fun TipsyMuseRoot() {
                         runCatching {
                             val recipe = ImageStore.importAndAnalyze(context, uri, currentSettings)
                             repo.addWall(recipe)
-                            repo.log("Imported ${recipe.displayName} mode=${recipe.fitMode.name} onnx=${recipe.usedOnnxMask}")
+                            repo.log("Imported ${recipe.displayName} mode=${recipe.fitMode.name} face=${recipe.usedFaceDetector}")
                         }.onFailure { e ->
                             repo.log("Import failed: ${e.javaClass.simpleName}: ${e.message}")
                         }
@@ -275,7 +278,7 @@ private fun TipsyMuseRoot() {
                         busyText = context.getString(R.string.settings_reprocessing, idx + 1, snapshot.size)
                         withContext(Dispatchers.IO) {
                             runCatching {
-                                val (colors, framing) = ImageStore.analyzeWithOptionalOnnx(
+                                val (colors, framing) = ImageStore.analyzeWithOptionalFaceDetection(
                                     context = context,
                                     originalPath = wall.originalPath,
                                     targetRatio = phoneAspect,
@@ -292,7 +295,7 @@ private fun TipsyMuseRoot() {
                                     desaturateAmount = currentSettings.defaultDesaturate,
                                     seamSoften = currentSettings.defaultSeamSoften,
                                     autoReason = framing.reason,
-                                    usedOnnxMask = framing.usedOnnxMask,
+                                    usedFaceDetector = framing.usedFaceDetector,
                                     renderVersion = wall.renderVersion + 1,
                                 )
                                 WallpaperRenderer.renderAndSaveFull(context, updated, File(updated.renderedPath))
@@ -405,6 +408,15 @@ private fun TipsyMuseRoot() {
                     isContentScrolled = isContentScrolled,
                     actions = {
                         if (activeTab == MainTab.LIBRARY) {
+                            GlassIconButton(
+                                onClick = { showAboutIcons = true },
+                            ) {
+                                Icon(
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Info),
+                                    contentDescription = stringResource(R.string.app_icon_about_title),
+                                    modifier = Modifier.size(21.dp),
+                                )
+                            }
                             val nextMode = if (settings.libraryLayoutMode == LibraryLayoutMode.WATERFALL) {
                                 LibraryLayoutMode.CAROUSEL
                             } else {
@@ -569,5 +581,12 @@ private fun TipsyMuseRoot() {
                 )
             }
         }
+        InfoOverlayDialog(
+            title = stringResource(R.string.app_icon_about_title),
+            summary = stringResource(R.string.app_icon_about_body),
+            backdrop = backdrop,
+            show = showAboutIcons,
+            onDismiss = { showAboutIcons = false },
+        )
     }
 }
