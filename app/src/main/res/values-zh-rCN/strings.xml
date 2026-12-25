@@ -79,6 +79,7 @@
 
     <!-- Enums -->
     <string name="fit_mode_crop">智能裁切</string>
+    <string name="fit_mode_crop_manual">手动裁切</string>
     <string name="fit_mode_pad">缩放留边</string>
     <string name="policy_auto">自动</string>
     <string name="policy_pad">留边</string>
@@ -123,9 +124,6 @@
     <string name="editor_section_layout">构图与背景</string>
     <string name="editor_section_apply">应用</string>
     <string name="editor_scale">缩放</string>
-    <string name="editor_offset_y">垂直位置</string>
-    <string name="editor_crop_x">水平裁切</string>
-    <string name="editor_crop_y">垂直裁切</string>
     <string name="editor_blur">模糊度</string>
     <string name="editor_scrim">蒙版浓度</string>
     <string name="editor_desaturate">背景降饱和</string>

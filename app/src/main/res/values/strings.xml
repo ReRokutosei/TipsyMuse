@@ -79,6 +79,7 @@
 
     <!-- Enums -->
     <string name="fit_mode_crop">Smart crop</string>
+    <string name="fit_mode_crop_manual">Manual crop</string>
     <string name="fit_mode_pad">Pad</string>
     <string name="policy_auto">Auto</string>
     <string name="policy_pad">Pad</string>
@@ -123,9 +124,6 @@
     <string name="editor_section_layout">Layout</string>
     <string name="editor_section_apply">Apply</string>
     <string name="editor_scale">Scale</string>
-    <string name="editor_offset_y">Vertical offset</string>
-    <string name="editor_crop_x">Horizontal crop</string>
-    <string name="editor_crop_y">Vertical crop</string>
     <string name="editor_blur">Blur</string>
     <string name="editor_scrim">Scrim</string>
     <string name="editor_desaturate">Mute backdrop</string>

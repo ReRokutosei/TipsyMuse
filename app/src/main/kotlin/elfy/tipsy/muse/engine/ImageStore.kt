@@ -102,6 +102,8 @@ object ImageStore {
             contentScale = 0.92f,
             cropOffsetX = framing.cropOffsetX,
             cropOffsetY = framing.cropOffsetY,
+            autoCropOffsetX = framing.cropOffsetX,
+            autoCropOffsetY = framing.cropOffsetY,
             padOffsetY = 0.06f,
             topColorArgb = colors.rawTop,
             bottomColorArgb = colors.rawBottom,
