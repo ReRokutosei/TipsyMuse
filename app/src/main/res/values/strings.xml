@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Tipsy Muse</string>
+    <string name="app_name">Tipsy Muse♪</string>
 
     <!-- Navigation -->
     <string name="tab_library">Library</string>
@@ -22,6 +22,7 @@
     <string name="library_count">%1$d / %2$d active</string>
     <string name="library_import">Import photos</string>
     <string name="library_importing">Processing %1$d / %2$d</string>
+    <string name="library_import_skipped">Skipped %1$d animated or unsupported items</string>
     <string name="library_empty_title">No wallpapers yet</string>
     <string name="library_empty_hint">Import images to start</string>
     <string name="badge_pad">Pad</string>

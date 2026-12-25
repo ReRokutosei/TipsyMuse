@@ -8,12 +8,38 @@ import android.provider.OpenableColumns
 import elfy.tipsy.muse.model.AppSettings
 import elfy.tipsy.muse.model.WallRecipe
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.UUID
 import kotlin.math.max
 import kotlin.math.roundToInt
 
+class UnsupportedImageException(message: String) : IllegalArgumentException(message)
+
 object ImageStore {
+    val STATIC_IMAGE_MIME_TYPES: Set<String> = setOf(
+        "image/jpeg",
+        "image/jpg",
+        "image/png",
+        "image/webp",
+        "image/heic",
+        "image/heif",
+        "image/avif",
+        "image/bmp",
+        "image/x-ms-bmp",
+    )
+
+    private val STATIC_IMAGE_EXTENSIONS: Set<String> = setOf(
+        "jpg",
+        "jpeg",
+        "png",
+        "webp",
+        "heic",
+        "heif",
+        "avif",
+        "bmp",
+    )
+
     fun originalsDir(context: Context): File = File(context.filesDir, "originals").apply { mkdirs() }
     fun renderedDir(context: Context): File = File(context.filesDir, "rendered").apply { mkdirs() }
 
@@ -62,20 +88,35 @@ object ImageStore {
         uri: Uri,
         settings: AppSettings,
     ): WallRecipe {
+        val mime = context.contentResolver.getType(uri)?.lowercase()?.trim().orEmpty()
+        if (mime.isNotEmpty() && mime !in STATIC_IMAGE_MIME_TYPES) {
+            throw UnsupportedImageException("Unsupported mime type: $mime")
+        }
+
         val id = UUID.randomUUID().toString()
         val displayName = queryDisplayName(context, uri) ?: "wallpaper_${id.take(6)}"
-        val ext = resolveExtension(context, uri, displayName)
-        val originalFile = File(originalsDir(context), "$id.$ext")
+        val ext = resolveStaticExtension(displayName, mime)
+            ?: throw UnsupportedImageException("Unsupported image format: $displayName ($mime)")
 
+        val originalFile = File(originalsDir(context), "$id.$ext")
         context.contentResolver.openInputStream(uri)?.use { input ->
             FileOutputStream(originalFile).use { output -> input.copyTo(output) }
         } ?: error("Cannot read image")
+
+        if (isAnimatedOrUnsupportedHeader(originalFile)) {
+            originalFile.delete()
+            throw UnsupportedImageException("Animated or unsupported image header: $displayName")
+        }
 
         val screen = WallpaperRenderer.targetScreenSize(context)
         val targetRatio = screen.x.toFloat() / screen.y.toFloat()
 
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(originalFile.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            originalFile.delete()
+            throw UnsupportedImageException("Unreadable image bounds: $displayName")
+        }
         val rot = WallpaperRenderer.decodeThumbnail(originalFile.absolutePath, maxEdge = 32)
         val swapped = (bounds.outWidth > bounds.outHeight) != (rot.width > rot.height)
         val srcW = if (swapped) bounds.outHeight else bounds.outWidth
@@ -119,6 +160,65 @@ object ImageStore {
         return recipe
     }
 
+    private fun isAnimatedOrUnsupportedHeader(file: File): Boolean {
+        val header = ByteArray(64)
+        val read = try {
+            FileInputStream(file).use { it.read(header) }
+        } catch (_: Exception) {
+            return true
+        }
+        if (read < 12) return true
+
+        // Reject GIF87a / GIF89a even if renamed or missing MIME metadata.
+        if (header[0] == 'G'.code.toByte() &&
+            header[1] == 'I'.code.toByte() &&
+            header[2] == 'F'.code.toByte() &&
+            header[3] == '8'.code.toByte() &&
+            (header[4] == '7'.code.toByte() || header[4] == '9'.code.toByte()) &&
+            header[5] == 'a'.code.toByte()
+        ) {
+            return true
+        }
+
+        // Reject animated WebP (RIFF....WEBPVP8X with animation flag bit 0x02 at byte 20).
+        if (read >= 21 &&
+            matchesAscii(header, 0, "RIFF") &&
+            matchesAscii(header, 8, "WEBP") &&
+            matchesAscii(header, 12, "VP8X") &&
+            (header[20].toInt() and 0x02) != 0
+        ) {
+            return true
+        }
+
+        // Reject animated AVIF / HEIF image sequences (ftyp major/compatible brand 'avis' or 'msf1').
+        if (read >= 16 && matchesAscii(header, 4, "ftyp")) {
+            val boxLen = ((header[0].toInt() and 0xFF) shl 24) or
+                ((header[1].toInt() and 0xFF) shl 16) or
+                ((header[2].toInt() and 0xFF) shl 8) or
+                (header[3].toInt() and 0xFF)
+            val end = minOf(read, boxLen.coerceAtLeast(16))
+            var offset = 8
+            while (offset + 4 <= end) {
+                if (matchesAscii(header, offset, "avis") || matchesAscii(header, offset, "msf1")) {
+                    return true
+                }
+                offset += 4
+                // Skip minor_version field right after major_brand.
+                if (offset == 12) offset = 16
+            }
+        }
+
+        return false
+    }
+
+    private fun matchesAscii(bytes: ByteArray, offset: Int, token: String): Boolean {
+        if (offset + token.length > bytes.size) return false
+        for (i in token.indices) {
+            if (bytes[offset + i] != token[i].code.toByte()) return false
+        }
+        return true
+    }
+
     private fun queryDisplayName(context: Context, uri: Uri): String? = runCatching {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { cursor ->
@@ -126,14 +226,18 @@ object ImageStore {
             }
     }.getOrNull()
 
-    private fun resolveExtension(context: Context, uri: Uri, name: String): String {
+    private fun resolveStaticExtension(name: String, mime: String): String? {
         val fromName = name.substringAfterLast('.', "").lowercase()
-        if (fromName in setOf("jpg", "jpeg", "png", "webp", "bmp", "heic", "heif")) return fromName
-        val mime = context.contentResolver.getType(uri).orEmpty()
-        return when {
-            "png" in mime -> "png"
-            "webp" in mime -> "webp"
-            else -> "jpg"
+        if (fromName in STATIC_IMAGE_EXTENSIONS) return fromName
+        return when (mime) {
+            "image/jpeg", "image/jpg" -> "jpg"
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            "image/heic" -> "heic"
+            "image/heif" -> "heif"
+            "image/avif" -> "avif"
+            "image/bmp", "image/x-ms-bmp" -> "bmp"
+            else -> null
         }
     }
 }

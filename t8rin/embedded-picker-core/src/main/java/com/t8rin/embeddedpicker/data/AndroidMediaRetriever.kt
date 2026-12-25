@@ -55,7 +55,7 @@ class AndroidMediaRetriever(
         .conflate()
         .debounce(OBSERVER_DEBOUNCE_MS)
 
-    override fun getAlbums(): Flow<List<Album>> = flow {
+    override fun getAlbums(allowedMedia: AllowedMedia): Flow<List<Album>> = flow {
         val albumsById = LinkedHashMap<Long, Album>()
         val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
 
@@ -67,7 +67,15 @@ class AndroidMediaRetriever(
             MediaStore.Images.Media.DATE_MODIFIED
         )
 
+        val selectionParts = mutableListOf<String>()
+        val selectionArgs = mutableListOf<String>()
+        appendMimeSelection(allowedMedia, selectionParts, selectionArgs)
+
         val bundle = Bundle().apply {
+            if (selectionParts.isNotEmpty()) {
+                putString(ContentResolver.QUERY_ARG_SQL_SELECTION, selectionParts.joinToString(" AND "))
+                putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, selectionArgs.toTypedArray())
+            }
             putStringArray(
                 ContentResolver.QUERY_ARG_SORT_COLUMNS,
                 arrayOf(MediaStore.Images.Media.DATE_MODIFIED)
@@ -154,6 +162,7 @@ class AndroidMediaRetriever(
             selectionParts.add("${MediaStore.Images.Media.BUCKET_ID} = ?")
             selectionArgs.add(albumId.toString())
         }
+        appendMimeSelection(allowedMedia, selectionParts, selectionArgs)
 
         val bundle = Bundle().apply {
             if (selectionParts.isNotEmpty()) {
@@ -222,6 +231,24 @@ class AndroidMediaRetriever(
     }
         .flowOn(Dispatchers.IO)
         .conflate()
+
+    private fun appendMimeSelection(
+        allowedMedia: AllowedMedia,
+        selectionParts: MutableList<String>,
+        selectionArgs: MutableList<String>
+    ) {
+        val mimes = (allowedMedia as? AllowedMedia.Photos)
+            ?.mimeTypes
+            ?.map { it.lowercase() }
+            ?.filter { it.isNotBlank() }
+            ?.distinct()
+            .orEmpty()
+        if (mimes.isNotEmpty()) {
+            val placeholders = mimes.joinToString(",") { "?" }
+            selectionParts.add("LOWER(${MediaStore.Images.Media.MIME_TYPE}) IN ($placeholders)")
+            selectionArgs.addAll(mimes)
+        }
+    }
 
     private fun Cursor.getOptionalLong(index: Int): Long? {
         return if (index >= 0 && !isNull(index)) getLong(index) else null

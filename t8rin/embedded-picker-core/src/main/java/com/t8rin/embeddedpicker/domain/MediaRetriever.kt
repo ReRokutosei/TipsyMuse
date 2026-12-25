@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
 interface MediaRetriever {
-    fun getAlbums(): Flow<List<Album>>
+    fun getAlbums(allowedMedia: AllowedMedia = AllowedMedia.Photos()): Flow<List<Album>>
     fun getMedia(albumId: Long, allowedMedia: AllowedMedia): Flow<List<Media>>
     fun observeMediaChanges(): Flow<Unit> = emptyFlow()
 }

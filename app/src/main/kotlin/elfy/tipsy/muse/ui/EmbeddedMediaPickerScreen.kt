@@ -106,6 +106,7 @@ import com.t8rin.embeddedpicker.domain.model.MediaGroupingUtils
 import com.t8rin.embeddedpicker.permissions.MediaAccessLevel
 import com.t8rin.embeddedpicker.permissions.MediaAccessPermissions
 import elfy.tipsy.muse.R
+import elfy.tipsy.muse.engine.ImageStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -218,7 +219,8 @@ fun EmbeddedMediaPickerScreen(
     LaunchedEffect(accessLevel.isGranted, refreshTick) {
         if (!accessLevel.isGranted) return@LaunchedEffect
         try {
-            retriever.getAlbums().collect { loaded ->
+            val allowed = AllowedMedia.Photos(mimeTypes = ImageStore.STATIC_IMAGE_MIME_TYPES)
+            retriever.getAlbums(allowed).collect { loaded ->
                 albums = loaded
                 if (selectedAlbumId != Album.ALL_ID && loaded.none { it.id == selectedAlbumId }) {
                     selectedAlbumId = Album.ALL_ID
@@ -238,7 +240,8 @@ fun EmbeddedMediaPickerScreen(
             if (mediaList.isEmpty()) isLoading = true else isRefreshing = true
             loadError = null
             try {
-                retriever.getMedia(selectedAlbumId, AllowedMedia.Photos()).collect { loaded ->
+                val allowed = AllowedMedia.Photos(mimeTypes = ImageStore.STATIC_IMAGE_MIME_TYPES)
+                retriever.getMedia(selectedAlbumId, allowed).collect { loaded ->
                     mediaList = loaded
                     isLoading = false
                     isRefreshing = false

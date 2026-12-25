@@ -3,6 +3,7 @@ package elfy.tipsy.muse
 import android.Manifest
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import elfy.tipsy.muse.data.WallRepository
 import elfy.tipsy.muse.engine.ImageStore
+import elfy.tipsy.muse.engine.UnsupportedImageException
 import elfy.tipsy.muse.engine.WallpaperRenderer
 import elfy.tipsy.muse.model.LibraryLayoutMode
 import elfy.tipsy.muse.model.PickerMode
@@ -167,19 +169,30 @@ private fun TipsyMuseRoot() {
         if (uris.isNotEmpty()) {
             scope.launch {
                 val currentSettings = repo.settings.value
+                var skippedCount = 0
                 uris.forEachIndexed { idx, uri ->
                     importingText = context.getString(R.string.library_importing, idx + 1, uris.size)
                     withContext(Dispatchers.IO) {
-                        runCatching {
+                        try {
                             val recipe = ImageStore.importAndAnalyze(context, uri, currentSettings)
                             repo.addWall(recipe)
                             repo.log("Imported ${recipe.displayName} mode=${recipe.fitMode.name} face=${recipe.usedFaceDetector}")
-                        }.onFailure { e ->
+                        } catch (e: UnsupportedImageException) {
+                            skippedCount++
+                            repo.log("Skipped unsupported: ${e.message}")
+                        } catch (e: Exception) {
                             repo.log("Import failed: ${e.javaClass.simpleName}: ${e.message}")
                         }
                     }
                 }
                 importingText = null
+                if (skippedCount > 0) {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.library_import_skipped, skippedCount),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
             }
         }
     }
