@@ -115,16 +115,6 @@
     <string name="interval_desc_unlock">Change on unlock</string>
     <string name="rotation_request_exact_alarm">Allow exact alarm</string>
 
-    <!-- Auto framing reasons -->
-    <string name="reason_policy_pad">Default pad</string>
-    <string name="reason_policy_crop">Default crop</string>
-    <string name="reason_wide">Wide ratio, pad keeps full frame</string>
-    <string name="reason_area_low">Crop keeps %1$d%% area, padded</string>
-    <string name="reason_subject_low">Crop cuts subject, padded</string>
-    <string name="reason_crop_ok">Crop keeps %1$d%% subject</string>
-    <string name="reason_tag_face">Face</string>
-    <string name="reason_tag_heuristic">Heuristic</string>
-
     <!-- Editor -->
     <string name="editor_title">Preview</string>
     <string name="editor_section_layout">Layout</string>
@@ -196,8 +186,8 @@
     <string name="settings_clear_logs">Clear logs</string>
     <string name="settings_logs_empty">Empty</string>
     <string name="settings_logs_count">%1$d entries</string>
-    <string name="settings_fit_policy_help" formatted="false">Auto uses Pad for wide images, when crop keeps under 63% area, or when subject retention falls below threshold (78% face, 72% heuristic).\nPad keeps the full frame; Crop fills the screen.\nApplies to new imports and Re-render all.</string>
-    <string name="settings_face_detect_help">Runs locally during import and re-render only.\nPrioritizes detected anime faces and shoulders, falling back to heuristics otherwise.</string>
+    <string name="settings_fit_policy_help" formatted="false">Crop: fills the screen.\nPad: keeps the full frame with a filled backdrop.\nAuto: uses Pad for wide images, when crop keeps under 63% area, or when subject retention falls below threshold; otherwise uses Crop.\nApplies to new imports and Re-render all.\nSubject retention thresholds: 78% for model face detection; 72% for standard analysis.</string>
+    <string name="settings_face_detect_help">Runs locally during import and re-render only.\nPrioritizes head-and-shoulder framing when an anime face is detected;\notherwise falls back to standard analysis based on edges, saturation, and center bias.</string>
     <string name="settings_reprocess_help">Re-analyzes and re-renders all originals using current defaults. Overwrites per-image framing and backdrop settings; keeps rotation toggle and last-shown time.</string>
 
     <!-- About -->

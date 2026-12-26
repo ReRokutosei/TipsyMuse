@@ -95,7 +95,6 @@ object ImageStore {
             }
             val colors = ColorExtractor.extract(thumb, subjectMask = faceMask)
             val framing = SmartFramingEngine.analyze(
-                context = context,
                 thumb = thumb,
                 targetRatio = targetRatio,
                 policy = settings.defaultFitPolicy,
@@ -183,7 +182,6 @@ object ImageStore {
                 desaturateAmount = settings.defaultDesaturate,
                 seamSoften = settings.defaultSeamSoften,
                 enabled = true,
-                autoReason = framing.reason,
                 usedFaceDetector = framing.usedFaceDetector,
             )
 

@@ -1,9 +1,7 @@
 package elfy.tipsy.muse.engine
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
-import elfy.tipsy.muse.R
 import elfy.tipsy.muse.model.FitMode
 import elfy.tipsy.muse.model.ImportFitPolicy
 import kotlin.math.abs
@@ -18,13 +16,11 @@ data class FramingAnalysis(
     val cropOffsetY: Float,
     val keptAreaRatio: Float,
     val keptEnergyRatio: Float,
-    val reason: String,
     val usedFaceDetector: Boolean,
 )
 
 object SmartFramingEngine {
     fun analyze(
-        context: Context,
         thumb: Bitmap,
         targetRatio: Float,
         policy: ImportFitPolicy,
@@ -114,21 +110,15 @@ object SmartFramingEngine {
             } else 0f
         }
 
-        val areaPct = (keptAreaRatio * 100f).roundToInt()
-        val energyPct = (keptEnergyRatio * 100f).roundToInt()
         val subjectCutoff = if (hasFaces) 0.78f else 0.72f
-        val engineTag = context.getString(
-            if (hasFaces) R.string.reason_tag_face else R.string.reason_tag_heuristic,
-        )
-
-        val (mode, baseReason) = when (policy) {
-            ImportFitPolicy.FORCE_PAD -> FitMode.PAD to context.getString(R.string.reason_policy_pad)
-            ImportFitPolicy.FORCE_CROP -> FitMode.SMART_CROP to context.getString(R.string.reason_policy_crop)
+        val mode = when (policy) {
+            ImportFitPolicy.FORCE_PAD -> FitMode.PAD
+            ImportFitPolicy.FORCE_CROP -> FitMode.SMART_CROP
             ImportFitPolicy.AUTO -> when {
-                srcRatio >= 0.92f -> FitMode.PAD to context.getString(R.string.reason_wide)
-                keptAreaRatio < 0.63f -> FitMode.PAD to context.getString(R.string.reason_area_low, areaPct)
-                keptEnergyRatio < subjectCutoff -> FitMode.PAD to context.getString(R.string.reason_subject_low)
-                else -> FitMode.SMART_CROP to context.getString(R.string.reason_crop_ok, energyPct)
+                srcRatio >= 0.92f -> FitMode.PAD
+                keptAreaRatio < 0.63f -> FitMode.PAD
+                keptEnergyRatio < subjectCutoff -> FitMode.PAD
+                else -> FitMode.SMART_CROP
             }
         }
 
@@ -138,7 +128,6 @@ object SmartFramingEngine {
             cropOffsetY = bestOffsetY,
             keptAreaRatio = keptAreaRatio,
             keptEnergyRatio = keptEnergyRatio,
-            reason = "$baseReason $engineTag",
             usedFaceDetector = hasFaces,
         )
     }

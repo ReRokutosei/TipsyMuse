@@ -445,7 +445,6 @@ private fun TipsyMuseRoot() {
                                                 solidColorArgb = colors.rawSolid,
                                                 desaturateAmount = currentSettings.defaultDesaturate,
                                                 seamSoften = currentSettings.defaultSeamSoften,
-                                                autoReason = framing.reason,
                                                 manualCrop = false,
                                                 usedFaceDetector = framing.usedFaceDetector,
                                                 renderVersion = wall.renderVersion + 1,

@@ -50,7 +50,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -123,7 +122,6 @@ fun EditorScreen(
     var isDragging by remember { mutableStateOf(false) }
     var snappedX by remember { mutableStateOf(false) }
     var snappedY by remember { mutableStateOf(false) }
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
 
@@ -425,15 +423,8 @@ fun EditorScreen(
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    if (draft.autoReason.isNotBlank()) {
-                        Text(
-                            text = draft.autoReason,
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
                     if (statusMessage != null) {
+                        Spacer(Modifier.height(8.dp))
                         Text(
                             text = statusMessage,
                             style = MiuixTheme.textStyles.footnote1,
@@ -609,7 +600,6 @@ fun EditorScreen(
                                                 } else oriented
                                                 try {
                                                     SmartFramingEngine.analyze(
-                                                        context = context,
                                                         thumb = small,
                                                         targetRatio = phoneAspect,
                                                         policy = ImportFitPolicy.FORCE_CROP,

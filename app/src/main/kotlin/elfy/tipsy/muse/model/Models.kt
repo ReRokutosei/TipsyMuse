@@ -86,7 +86,6 @@ data class WallRecipe(
     val scrimAlpha: Float = 0.28f,
     val seamSoften: Boolean = true,
     val enabled: Boolean = true,
-    val autoReason: String = "",
     val manualCrop: Boolean = false,
     val usedFaceDetector: Boolean = false,
     val addedAt: Long = System.currentTimeMillis(),

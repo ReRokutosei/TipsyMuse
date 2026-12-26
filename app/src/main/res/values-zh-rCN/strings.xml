@@ -115,16 +115,6 @@
     <string name="interval_desc_unlock">解锁时更换</string>
     <string name="rotation_request_exact_alarm">允许精确闹钟</string>
 
-    <!-- Auto framing reasons -->
-    <string name="reason_policy_pad">默认留边</string>
-    <string name="reason_policy_crop">默认裁切</string>
-    <string name="reason_wide">宽图，建议留边</string>
-    <string name="reason_area_low">裁切仅剩 %1$d%% 面积</string>
-    <string name="reason_subject_low">裁切会切到主体</string>
-    <string name="reason_crop_ok">主体保留 %1$d%%</string>
-    <string name="reason_tag_face">人脸检测</string>
-    <string name="reason_tag_heuristic">启发式</string>
-
     <!-- Editor -->
     <string name="editor_title">适配预览</string>
     <string name="editor_section_layout">构图与背景</string>
@@ -196,8 +186,8 @@
     <string name="settings_clear_logs">清空</string>
     <string name="settings_logs_empty">暂无记录</string>
     <string name="settings_logs_count">%1$d 条</string>
-    <string name="settings_fit_policy_help" formatted="false">「自动」在以下情况采用留边：原图偏宽、裁切保留面积低于 63%，或主体保留率低于阈值（人脸检测 78%，启发式 72%）。\n「留边」保留完整画面并填充背景；「裁切」铺满屏幕。\n更改仅作用于新导入图片与「重新适配全部」。</string>
-    <string name="settings_face_detect_help">本地运行，仅在导入与重新适配时生效。\n检测到动漫人脸后优先保留头肩构图，未检测到时回退至启发式算法。</string>
+    <string name="settings_fit_policy_help" formatted="false">「裁切」：铺满屏幕；\n「留边」：保留完整画面并填充背景；\n「自动」：原图偏宽、裁切保留面积低于 63%，或主体保留率低于阈值时使用「留边」；其他情况使用「裁切」。\n更改仅作用于新导入图片与「重新适配全部」。\n主体保留率的阈值分别为：模型识别人脸达到 78%；常规分析达到 72%。</string>
+    <string name="settings_face_detect_help">本地运行，仅在导入与重新适配时生效。\n识别到动漫人脸后优先保留头肩构图；\n未识别到时，改用综合边缘轮廓、色彩饱和度与中心权重的常规分析。</string>
     <string name="settings_reprocess_help">按当前默认规则重新分析并渲染所有原图，覆盖单图构图与背景参数；保留轮换开关与上次展示时间。</string>
 
     <!-- About -->
