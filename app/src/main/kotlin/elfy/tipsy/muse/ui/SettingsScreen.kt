@@ -283,8 +283,54 @@ fun SettingsScreen(
                                     title = stringResource(R.string.settings_seam_soften),
                                     summary = stringResource(R.string.settings_seam_soften_summary),
                                 )
+                                SwitchPreference(
+                                    checked = settings.defaultRoundedCorners,
+                                    onCheckedChange = { checked -> onUpdateDefaults { it.copy(defaultRoundedCorners = checked) } },
+                                    title = stringResource(R.string.settings_rounded_corners),
+                                )
+                                AnimatedVisibility(
+                                    visible = settings.defaultRoundedCorners,
+                                    enter = expandVertically() + fadeIn(),
+                                    exit = shrinkVertically() + fadeOut(),
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.settings_corner_radius),
+                                                style = MiuixTheme.textStyles.headline1,
+                                                fontWeight = FontWeight.Medium,
+                                                color = MiuixTheme.colorScheme.onSurface,
+                                            )
+                                            Text(
+                                                text = "${(settings.defaultCornerRadius * 100).roundToInt()}%",
+                                                style = MiuixTheme.textStyles.body2,
+                                                color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                            )
+                                        }
+                                        ValueSliderWithSteps(
+                                            value = settings.defaultCornerRadius,
+                                            valueRange = 0.02f..0.20f,
+                                            onValueChange = { v -> onUpdateDefaults { it.copy(defaultCornerRadius = v) } },
+                                        )
+                                    }
+                                }
                             }
                         }
+                        SwitchPreference(
+                            checked = settings.autoRotateLandscape,
+                            onCheckedChange = { checked -> onUpdateDefaults { it.copy(autoRotateLandscape = checked) } },
+                            title = stringResource(R.string.settings_auto_rotate_landscape),
+                            summary = stringResource(R.string.settings_auto_rotate_landscape_summary),
+                        )
                     }
                 }
             }

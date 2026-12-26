@@ -128,6 +128,9 @@
     <string name="editor_scrim">Scrim</string>
     <string name="editor_desaturate">Mute backdrop</string>
     <string name="editor_seam_soften">Soft shadow</string>
+    <string name="editor_rounded_corners">Rounded corners</string>
+    <string name="editor_corner_radius">Corner radius</string>
+    <string name="editor_rotate_90">Rotate 90°</string>
     <string name="editor_clock_overlay">Clock guide</string>
     <string name="editor_in_rotation">Include in rotation</string>
     <string name="editor_save">Save</string>
@@ -172,6 +175,10 @@
     <string name="settings_desaturate">Mute backdrop</string>
     <string name="settings_seam_soften">Soft shadow</string>
     <string name="settings_seam_soften_summary">Edge shadow and border for padded images</string>
+    <string name="settings_rounded_corners">Rounded corners</string>
+    <string name="settings_corner_radius">Corner radius</string>
+    <string name="settings_auto_rotate_landscape">Auto-rotate landscape</string>
+    <string name="settings_auto_rotate_landscape_summary">Rotate 90° clockwise when ratio ≥ 1.4</string>
     <string name="settings_face_detect">Anime face detection</string>
     <string name="settings_face_detect_summary">Head-aware framing</string>
     <string name="settings_reprocess">Re-render all</string>

@@ -128,6 +128,9 @@
     <string name="editor_scrim">蒙版浓度</string>
     <string name="editor_desaturate">背景降饱和</string>
     <string name="editor_seam_soften">接缝柔化</string>
+    <string name="editor_rounded_corners">四周圆角</string>
+    <string name="editor_corner_radius">圆角幅度</string>
+    <string name="editor_rotate_90">旋转 90°</string>
     <string name="editor_clock_overlay">时间参考</string>
     <string name="editor_in_rotation">参与轮换</string>
     <string name="editor_save">保存</string>
@@ -172,6 +175,10 @@
     <string name="settings_desaturate">背景降饱和</string>
     <string name="settings_seam_soften">接缝柔化</string>
     <string name="settings_seam_soften_summary">为留边外缘叠加阴影与细边</string>
+    <string name="settings_rounded_corners">四周圆角</string>
+    <string name="settings_corner_radius">圆角幅度</string>
+    <string name="settings_auto_rotate_landscape">横图自动旋转</string>
+    <string name="settings_auto_rotate_landscape_summary">宽高比 ≥ 1.4 时顺时针旋转 90°</string>
     <string name="settings_face_detect">动漫人脸检测</string>
     <string name="settings_face_detect_summary">优先保留人物头肩构图</string>
     <string name="settings_reprocess">重新适配全部</string>

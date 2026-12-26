@@ -37,6 +37,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,6 +50,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -57,13 +59,16 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import elfy.tipsy.muse.R
+import elfy.tipsy.muse.engine.SmartFramingEngine
 import elfy.tipsy.muse.engine.WallpaperRenderer
 import elfy.tipsy.muse.model.BackdropStyle
 import elfy.tipsy.muse.model.FitMode
+import elfy.tipsy.muse.model.ImportFitPolicy
 import elfy.tipsy.muse.model.RotationTarget
 import elfy.tipsy.muse.model.WallRecipe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -110,6 +115,7 @@ fun EditorScreen(
         derivedStateOf { draft.hasEditableChangesComparedTo(initialRecipe) }
     }
     var showClockOverlay by remember { mutableStateOf(true) }
+    var baseThumb by remember(initialRecipe.id) { mutableStateOf<Bitmap?>(null) }
     var sourceThumb by remember(initialRecipe.id) { mutableStateOf<Bitmap?>(null) }
     var sourceImageBitmap by remember(initialRecipe.id) { mutableStateOf<ImageBitmap?>(null) }
     var previewBitmap by remember(initialRecipe.id) { mutableStateOf<ImageBitmap?>(null) }
@@ -117,21 +123,34 @@ fun EditorScreen(
     var isDragging by remember { mutableStateOf(false) }
     var snappedX by remember { mutableStateOf(false) }
     var snappedY by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
 
     LaunchedEffect(initialRecipe.originalPath) {
         val decoded = withContext(Dispatchers.IO) {
             WallpaperRenderer.decodeThumbnail(initialRecipe.originalPath, maxEdge = 640)
         }
-        sourceThumb = decoded
-        sourceImageBitmap = decoded.asImageBitmap()
+        baseThumb = decoded
     }
     DisposableEffect(initialRecipe.id) {
         onDispose {
-            sourceThumb?.recycle()
+            val base = baseThumb
+            val cur = sourceThumb
+            if (cur != null && cur !== base) cur.recycle()
+            base?.recycle()
+            baseThumb = null
             sourceThumb = null
             sourceImageBitmap = null
         }
+    }
+    LaunchedEffect(baseThumb, draft.rotationDegrees) {
+        val base = baseThumb ?: return@LaunchedEffect
+        val oriented = withContext(Dispatchers.Default) {
+            WallpaperRenderer.rotateClockwise(base, draft.rotationDegrees)
+        }
+        sourceThumb = oriented
+        sourceImageBitmap = oriented.asImageBitmap()
     }
 
     // Only PAD mode needs off-thread backdrop/shadow rendering; SMART_CROP renders directly via Canvas.
@@ -140,6 +159,8 @@ fun EditorScreen(
         draft.backdropStyle,
         draft.contentScale,
         draft.padOffsetY,
+        draft.roundedCorners,
+        draft.cornerRadius,
         draft.blurRadius,
         draft.scrimAlpha,
         draft.desaturateAmount,
@@ -147,11 +168,12 @@ fun EditorScreen(
         draft.topColorArgb,
         draft.bottomColorArgb,
         draft.solidColorArgb,
-        sourceThumb,
+        baseThumb,
+        draft.rotationDegrees,
         isDragging,
     ) {
         if (draft.fitMode != FitMode.PAD) return@LaunchedEffect
-        val src = sourceThumb ?: return@LaunchedEffect
+        val src = baseThumb ?: return@LaunchedEffect
         if (!isDragging) delay(20)
         val rendered = withContext(Dispatchers.Default) {
             val outH = 720
@@ -537,6 +559,19 @@ fun EditorScreen(
                                 valueRange = 0f..0.80f,
                                 onValueChange = { draft = draft.copy(desaturateAmount = it) },
                             )
+                            AnimatedVisibility(
+                                visible = draft.roundedCorners,
+                                enter = expandVertically() + fadeIn(),
+                                exit = shrinkVertically() + fadeOut(),
+                            ) {
+                                SliderRow(
+                                    title = stringResource(R.string.editor_corner_radius),
+                                    valueText = "${(draft.cornerRadius * 100).roundToInt()}%",
+                                    value = draft.cornerRadius,
+                                    valueRange = 0.02f..0.20f,
+                                    onValueChange = { draft = draft.copy(cornerRadius = it) },
+                                )
+                            }
                         }
                     }
                 }
@@ -545,7 +580,68 @@ fun EditorScreen(
             item {
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column {
+                        SwitchPreference(
+                            checked = draft.rotationDegrees == 90,
+                            onCheckedChange = { rotated ->
+                                val nextDeg = if (rotated) 90 else 0
+                                draft = draft.copy(
+                                    rotationDegrees = nextDeg,
+                                    cropOffsetX = 0f,
+                                    cropOffsetY = 0f,
+                                    autoCropOffsetX = 0f,
+                                    autoCropOffsetY = 0f,
+                                    manualCrop = false,
+                                )
+                                val base = baseThumb
+                                if (base != null) {
+                                    scope.launch {
+                                        val framing = withContext(Dispatchers.Default) {
+                                            val oriented = WallpaperRenderer.rotateClockwise(base, nextDeg)
+                                            val analysis = try {
+                                                val scale = 180f / max(oriented.width, oriented.height).coerceAtLeast(1)
+                                                val small = if (scale < 1f) {
+                                                    Bitmap.createScaledBitmap(
+                                                        oriented,
+                                                        max(1, (oriented.width * scale).roundToInt()),
+                                                        max(1, (oriented.height * scale).roundToInt()),
+                                                        true,
+                                                    )
+                                                } else oriented
+                                                try {
+                                                    SmartFramingEngine.analyze(
+                                                        context = context,
+                                                        thumb = small,
+                                                        targetRatio = phoneAspect,
+                                                        policy = ImportFitPolicy.FORCE_CROP,
+                                                    )
+                                                } finally {
+                                                    if (small !== oriented) small.recycle()
+                                                }
+                                            } finally {
+                                                if (oriented !== base) oriented.recycle()
+                                            }
+                                            analysis
+                                        }
+                                        val cur = latestDraft
+                                        if (cur.rotationDegrees == nextDeg && !cur.manualCrop) {
+                                            draft = cur.copy(
+                                                cropOffsetX = framing.cropOffsetX,
+                                                cropOffsetY = framing.cropOffsetY,
+                                                autoCropOffsetX = framing.cropOffsetX,
+                                                autoCropOffsetY = framing.cropOffsetY,
+                                            )
+                                        }
+                                    }
+                                }
+                            },
+                            title = stringResource(R.string.editor_rotate_90),
+                        )
                         if (draft.fitMode == FitMode.PAD) {
+                            SwitchPreference(
+                                checked = draft.roundedCorners,
+                                onCheckedChange = { draft = draft.copy(roundedCorners = it) },
+                                title = stringResource(R.string.editor_rounded_corners),
+                            )
                             SwitchPreference(
                                 checked = draft.seamSoften,
                                 onCheckedChange = { draft = draft.copy(seamSoften = it) },
@@ -609,6 +705,9 @@ private fun WallRecipe.hasEditableChangesComparedTo(other: WallRecipe): Boolean 
         cropOffsetX != other.cropOffsetX ||
         cropOffsetY != other.cropOffsetY ||
         padOffsetY != other.padOffsetY ||
+        roundedCorners != other.roundedCorners ||
+        cornerRadius != other.cornerRadius ||
+        rotationDegrees != other.rotationDegrees ||
         manualCrop != other.manualCrop ||
         desaturateAmount != other.desaturateAmount ||
         blurRadius != other.blurRadius ||

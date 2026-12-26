@@ -3,6 +3,7 @@ package elfy.tipsy.muse.engine
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -79,7 +80,28 @@ object WallpaperRenderer {
         return rotated
     }
 
+    fun rotateClockwise(bitmap: Bitmap, degrees: Int): Bitmap {
+        val normalized = ((degrees % 360) + 360) % 360
+        if (normalized == 0) return bitmap
+        val matrix = Matrix().apply { postRotate(normalized.toFloat()) }
+        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+    }
+
     fun render(
+        source: Bitmap,
+        recipe: WallRecipe,
+        outW: Int,
+        outH: Int,
+    ): Bitmap {
+        val working = rotateClockwise(source, recipe.rotationDegrees)
+        try {
+            return renderOriented(working, recipe, outW, outH)
+        } finally {
+            if (working !== source) working.recycle()
+        }
+    }
+
+    private fun renderOriented(
         source: Bitmap,
         recipe: WallRecipe,
         outW: Int,
@@ -119,6 +141,11 @@ object WallpaperRenderer {
             val freeY = max(0f, outH - drawH)
             val top = freeY * ((recipe.padOffsetY.coerceIn(-1f, 1f) + 1f) * 0.5f)
             val dst = RectF(left, top, left + drawW, top + drawH)
+            val cornerPx = if (recipe.roundedCorners) {
+                min(drawW, drawH) * recipe.cornerRadius.coerceIn(0f, 0.25f)
+            } else {
+                0f
+            }
 
             if (recipe.seamSoften) {
                 val shadowRadius = max(4f, outW * 0.022f)
@@ -126,10 +153,25 @@ object WallpaperRenderer {
                     color = Color.argb(68, 0, 0, 0)
                     setShadowLayer(shadowRadius, 0f, shadowRadius * 0.25f, Color.argb(85, 0, 0, 0))
                 }
-                canvas.drawRect(dst, shadowPaint)
+                if (cornerPx > 0.5f) {
+                    canvas.drawRoundRect(dst, cornerPx, cornerPx, shadowPaint)
+                } else {
+                    canvas.drawRect(dst, shadowPaint)
+                }
             }
 
-            canvas.drawBitmap(source, null, dst, paint)
+            if (cornerPx > 0.5f) {
+                val shader = BitmapShader(source, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+                val matrix = Matrix()
+                matrix.setRectToRect(RectF(0f, 0f, srcW, srcH), dst, Matrix.ScaleToFit.FILL)
+                shader.setLocalMatrix(matrix)
+                val imgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                    this.shader = shader
+                }
+                canvas.drawRoundRect(dst, cornerPx, cornerPx, imgPaint)
+            } else {
+                canvas.drawBitmap(source, null, dst, paint)
+            }
 
             if (recipe.seamSoften) {
                 val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -137,7 +179,11 @@ object WallpaperRenderer {
                     strokeWidth = max(1f, outW / 900f)
                     color = Color.argb(38, 255, 255, 255)
                 }
-                canvas.drawRect(dst, borderPaint)
+                if (cornerPx > 0.5f) {
+                    canvas.drawRoundRect(dst, cornerPx, cornerPx, borderPaint)
+                } else {
+                    canvas.drawRect(dst, borderPaint)
+                }
             }
         }
 

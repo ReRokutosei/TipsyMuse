@@ -40,6 +40,13 @@ object ImageStore {
         "bmp",
     )
 
+    const val LANDSCAPE_ROTATE_RATIO_THRESHOLD = 1.4f
+
+    fun resolveAutoRotationDegrees(srcW: Int, srcH: Int, settings: AppSettings): Int {
+        if (!settings.autoRotateLandscape || srcW <= 0 || srcH <= 0) return 0
+        return if (srcW.toFloat() / srcH.toFloat() >= LANDSCAPE_ROTATE_RATIO_THRESHOLD) 90 else 0
+    }
+
     fun originalsDir(context: Context): File = File(context.filesDir, "originals").apply { mkdirs() }
     fun renderedDir(context: Context): File = File(context.filesDir, "rendered").apply { mkdirs() }
 
@@ -48,8 +55,11 @@ object ImageStore {
         originalPath: String,
         targetRatio: Float,
         settings: AppSettings,
+        rotationDegrees: Int = 0,
     ): Pair<ExtractedColors, FramingAnalysis> {
-        val detectBitmap = WallpaperRenderer.decodeThumbnail(originalPath, maxEdge = 320)
+        val rawBitmap = WallpaperRenderer.decodeThumbnail(originalPath, maxEdge = 320)
+        val detectBitmap = WallpaperRenderer.rotateClockwise(rawBitmap, rotationDegrees)
+        if (detectBitmap !== rawBitmap) rawBitmap.recycle()
         val thumb = if (max(detectBitmap.width, detectBitmap.height) > 180) {
             val scale = 180f / max(detectBitmap.width, detectBitmap.height).toFloat()
             Bitmap.createScaledBitmap(
@@ -123,41 +133,52 @@ object ImageStore {
         val srcH = if (swapped) bounds.outWidth else bounds.outHeight
         rot.recycle()
 
-        val (colors, framing) = analyzeWithOptionalFaceDetection(
-            context = context,
-            originalPath = originalFile.absolutePath,
-            targetRatio = targetRatio,
-            settings = settings,
-        )
-
+        val rotationDegrees = resolveAutoRotationDegrees(srcW, srcH, settings)
         val renderedFile = File(renderedDir(context), "$id.jpg")
-        val recipe = WallRecipe(
-            id = id,
-            originalPath = originalFile.absolutePath,
-            renderedPath = renderedFile.absolutePath,
-            displayName = displayName,
-            srcWidth = srcW,
-            srcHeight = srcH,
-            fitMode = framing.recommendedMode,
-            backdropStyle = settings.defaultBackdropStyle,
-            contentScale = 0.92f,
-            cropOffsetX = framing.cropOffsetX,
-            cropOffsetY = framing.cropOffsetY,
-            autoCropOffsetX = framing.cropOffsetX,
-            autoCropOffsetY = framing.cropOffsetY,
-            padOffsetY = 0.06f,
-            topColorArgb = colors.rawTop,
-            bottomColorArgb = colors.rawBottom,
-            solidColorArgb = colors.rawSolid,
-            desaturateAmount = settings.defaultDesaturate,
-            seamSoften = settings.defaultSeamSoften,
-            enabled = true,
-            autoReason = framing.reason,
-            usedFaceDetector = framing.usedFaceDetector,
-        )
+        try {
+            val (colors, framing) = analyzeWithOptionalFaceDetection(
+                context = context,
+                originalPath = originalFile.absolutePath,
+                targetRatio = targetRatio,
+                settings = settings,
+                rotationDegrees = rotationDegrees,
+            )
 
-        WallpaperRenderer.renderAndSaveFull(context, recipe, renderedFile)
-        return recipe
+            val recipe = WallRecipe(
+                id = id,
+                originalPath = originalFile.absolutePath,
+                renderedPath = renderedFile.absolutePath,
+                displayName = displayName,
+                srcWidth = srcW,
+                srcHeight = srcH,
+                fitMode = framing.recommendedMode,
+                backdropStyle = settings.defaultBackdropStyle,
+                contentScale = 1.0f,
+                cropOffsetX = framing.cropOffsetX,
+                cropOffsetY = framing.cropOffsetY,
+                autoCropOffsetX = framing.cropOffsetX,
+                autoCropOffsetY = framing.cropOffsetY,
+                padOffsetY = 0.06f,
+                roundedCorners = settings.defaultRoundedCorners,
+                cornerRadius = settings.defaultCornerRadius,
+                rotationDegrees = rotationDegrees,
+                topColorArgb = colors.rawTop,
+                bottomColorArgb = colors.rawBottom,
+                solidColorArgb = colors.rawSolid,
+                desaturateAmount = settings.defaultDesaturate,
+                seamSoften = settings.defaultSeamSoften,
+                enabled = true,
+                autoReason = framing.reason,
+                usedFaceDetector = framing.usedFaceDetector,
+            )
+
+            WallpaperRenderer.renderAndSaveFull(context, recipe, renderedFile)
+            return recipe
+        } catch (t: Throwable) {
+            originalFile.delete()
+            renderedFile.delete()
+            throw t
+        }
     }
 
     private fun isAnimatedOrUnsupportedHeader(file: File): Boolean {
