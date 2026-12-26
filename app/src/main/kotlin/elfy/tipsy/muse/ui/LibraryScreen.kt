@@ -203,10 +203,15 @@ private fun LibraryHeaderCard(
                 fontWeight = FontWeight.Medium,
             )
             TextButton(
-                text = stringResource(R.string.library_import),
-                enabled = importingText == null,
+                text = stringResource(
+                    if (importingText != null) R.string.library_stop else R.string.library_import,
+                ),
                 cornerRadius = PillCornerRadius,
-                colors = ButtonDefaults.textButtonColorsPrimary(),
+                colors = if (importingText != null) {
+                    ButtonDefaults.textButtonColors()
+                } else {
+                    ButtonDefaults.textButtonColorsPrimary()
+                },
                 onClick = onImportClick,
             )
         }

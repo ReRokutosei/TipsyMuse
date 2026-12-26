@@ -73,6 +73,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onUpdateDefaults: ((AppSettings) -> AppSettings) -> Unit,
     onReprocessAll: () -> Unit,
+    onStopReprocess: () -> Unit,
     onClearLogs: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
@@ -353,10 +354,13 @@ fun SettingsScreen(
             item {
                 Card(modifier = Modifier.fillMaxWidth()) {
                     ArrowPreference(
-                        title = stringResource(R.string.settings_reprocess),
+                        title = stringResource(
+                            if (busyText != null) R.string.settings_stop_reprocess else R.string.settings_reprocess,
+                        ),
                         summary = busyText ?: stringResource(R.string.settings_reprocess_summary),
-                        enabled = busyText == null,
-                        onClick = { showReprocessConfirm = true },
+                        onClick = {
+                            if (busyText != null) onStopReprocess() else showReprocessConfirm = true
+                        },
                     )
                 }
             }

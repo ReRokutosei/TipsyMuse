@@ -20,8 +20,14 @@
     <!-- Library -->
     <string name="library_count">%1$d / %2$d active</string>
     <string name="library_import">Import photos</string>
+    <string name="library_stop">Stop</string>
     <string name="library_importing">Processing %1$d / %2$d</string>
     <string name="library_import_skipped">Skipped %1$d animated or unsupported items</string>
+    <string name="library_import_failed">%1$d items failed</string>
+    <string name="batch_stopped">Stopped at %1$d / %2$d</string>
+    <string name="import_large_warning_title">Warning</string>
+    <string name="import_large_warning_body">About to import %1$d images. Large batches may cause lag or failures; keep it under 50 if possible.</string>
+    <string name="import_large_warning_confirm">Import anyway</string>
     <string name="library_empty_title">No wallpapers yet</string>
     <string name="library_empty_hint">Import images to start</string>
     <string name="badge_pad">Pad</string>
@@ -182,6 +188,7 @@
     <string name="settings_face_detect">Anime face detection</string>
     <string name="settings_face_detect_summary">Head-aware framing</string>
     <string name="settings_reprocess">Re-render all</string>
+    <string name="settings_stop_reprocess">Stop re-rendering</string>
     <string name="settings_reprocess_summary">Re-apply defaults to all originals</string>
     <string name="settings_reprocess_confirm_title">Re-render all wallpapers?</string>
     <string name="settings_reprocess_confirm_action">Re-render</string>

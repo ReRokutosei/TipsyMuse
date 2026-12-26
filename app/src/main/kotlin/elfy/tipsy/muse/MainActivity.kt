@@ -3,6 +3,7 @@ package elfy.tipsy.muse
 import android.Manifest
 import android.net.Uri
 import android.os.Bundle
+import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -42,8 +43,10 @@ import elfy.tipsy.muse.engine.WallpaperRenderer
 import elfy.tipsy.muse.model.LibraryLayoutMode
 import elfy.tipsy.muse.model.PickerMode
 import elfy.tipsy.muse.model.RotationTarget
+import elfy.tipsy.muse.model.WallRecipe
 import elfy.tipsy.muse.rotation.RotationEngine
 import elfy.tipsy.muse.rotation.RotationScheduler
+import elfy.tipsy.muse.ui.ConfirmOverlayDialog
 import elfy.tipsy.muse.ui.EditorScreen
 import elfy.tipsy.muse.ui.EmbeddedMediaPickerScreen
 import elfy.tipsy.muse.ui.InfoOverlayDialog
@@ -53,9 +56,22 @@ import elfy.tipsy.muse.ui.RotationScreen
 import elfy.tipsy.muse.ui.SettingsScreen
 import elfy.tipsy.muse.ui.applyMonochromeColors
 import elfy.tipsy.muse.ui.tipsyMuseTextStyles
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicInteger
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -161,35 +177,109 @@ private fun TipsyMuseRoot() {
     var selectedIds by remember { mutableStateOf(emptySet<String>()) }
     var selectionMode by remember { mutableStateOf(false) }
     var importingText by remember { mutableStateOf<String?>(null) }
+    var importJob by remember { mutableStateOf<Job?>(null) }
+    var pendingImportUris by remember { mutableStateOf<List<Uri>?>(null) }
     var busyText by remember { mutableStateOf<String?>(null) }
+    var reprocessJob by remember { mutableStateOf<Job?>(null) }
     var editorSaving by remember { mutableStateOf(false) }
     var editorStatus by remember { mutableStateOf<String?>(null) }
 
-    val importUris: (List<Uri>) -> Unit = { uris ->
+    val startImport: (List<Uri>) -> Unit = { uris ->
         if (uris.isNotEmpty()) {
-            scope.launch {
+            importJob?.cancel()
+            val total = uris.size
+            val doneCount = AtomicInteger(0)
+            val skippedCount = AtomicInteger(0)
+            val failedCount = AtomicInteger(0)
+            importingText = context.getString(R.string.library_importing, 0, total)
+            importJob = scope.launch {
                 val currentSettings = repo.settings.value
-                var skippedCount = 0
-                uris.forEachIndexed { idx, uri ->
-                    importingText = context.getString(R.string.library_importing, idx + 1, uris.size)
-                    withContext(Dispatchers.IO) {
-                        try {
-                            val recipe = ImageStore.importAndAnalyze(context, uri, currentSettings)
-                            repo.addWall(recipe)
-                            repo.log("Imported ${recipe.displayName} mode=${recipe.fitMode.name} face=${recipe.usedFaceDetector}")
-                        } catch (e: UnsupportedImageException) {
-                            skippedCount++
-                            repo.log("Skipped unsupported: ${e.message}")
-                        } catch (e: Exception) {
-                            repo.log("Import failed: ${e.javaClass.simpleName}: ${e.message}")
-                        }
+                val semaphore = Semaphore(ImageStore.recommendedParallelism(context))
+                val flushMutex = Mutex()
+                val pendingBatch = ArrayList<WallRecipe>(8)
+
+                suspend fun flushPending(force: Boolean = false) {
+                    val toWrite = flushMutex.withLock {
+                        if (pendingBatch.isEmpty()) return@withLock emptyList()
+                        if (!force && pendingBatch.size < 6) return@withLock emptyList()
+                        pendingBatch.toList().also { pendingBatch.clear() }
+                    }
+                    if (toWrite.isNotEmpty()) {
+                        repo.addWalls(toWrite)
                     }
                 }
-                importingText = null
-                if (skippedCount > 0) {
+
+                try {
+                    coroutineScope {
+                        uris.map { uri ->
+                            async(Dispatchers.IO) {
+                                semaphore.withPermit {
+                                    ensureActive()
+                                    var finishedItem = false
+                                    try {
+                                        val recipe = ImageStore.importAndAnalyze(context, uri, currentSettings)
+                                        flushMutex.withLock { pendingBatch.add(recipe) }
+                                        flushPending(force = false)
+                                        repo.log("Imported ${recipe.displayName} mode=${recipe.fitMode.name} rot=${recipe.rotationDegrees} face=${recipe.usedFaceDetector}")
+                                        finishedItem = true
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: UnsupportedImageException) {
+                                        skippedCount.incrementAndGet()
+                                        repo.log("Skipped unsupported: ${e.message}")
+                                        finishedItem = true
+                                    } catch (e: OutOfMemoryError) {
+                                        failedCount.incrementAndGet()
+                                        repo.log("Import OOM: ${e.message}")
+                                        finishedItem = true
+                                    } catch (e: Exception) {
+                                        failedCount.incrementAndGet()
+                                        repo.log("Import failed: ${e.javaClass.simpleName}: ${e.message}")
+                                        finishedItem = true
+                                    }
+                                    if (finishedItem) {
+                                        val finished = doneCount.incrementAndGet()
+                                        if (isActive) {
+                                            withContext(Dispatchers.Main) {
+                                                if (isActive) {
+                                                    importingText = context.getString(R.string.library_importing, finished, total)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }.awaitAll()
+                    }
+                } catch (_: CancellationException) {
+                    withContext(NonCancellable) {
+                        flushPending(force = true)
+                    }
+                    importingText = null
+                    importJob = null
                     Toast.makeText(
                         context,
-                        context.getString(R.string.library_import_skipped, skippedCount),
+                        context.getString(R.string.batch_stopped, doneCount.get(), total),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    return@launch
+                }
+
+                flushPending(force = true)
+                importingText = null
+                importJob = null
+                val skipped = skippedCount.get()
+                val failed = failedCount.get()
+                if (skipped > 0) {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.library_import_skipped, skipped),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                } else if (failed > 0) {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.library_import_failed, failed),
                         Toast.LENGTH_SHORT,
                     ).show()
                 }
@@ -197,16 +287,27 @@ private fun TipsyMuseRoot() {
         }
     }
 
+    val requestImportUris: (List<Uri>) -> Unit = { uris ->
+        when {
+            uris.isEmpty() -> Unit
+            uris.size > ImageStore.LARGE_IMPORT_WARNING_THRESHOLD -> pendingImportUris = uris
+            else -> startImport(uris)
+        }
+    }
+
+    val maxSystemPickItems = remember {
+        ImageStore.MAX_PICKER_SELECTION.coerceAtMost(MediaStore.getPickImagesMaxLimit().coerceAtLeast(1))
+    }
     val picker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 50),
-    ) { uris -> importUris(uris) }
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = maxSystemPickItems),
+    ) { uris -> requestImportUris(uris) }
 
     if (showEmbeddedPicker) {
         EmbeddedMediaPickerScreen(
-            maxSelection = 50,
+            maxSelection = ImageStore.MAX_PICKER_SELECTION,
             onConfirm = { uris ->
                 showEmbeddedPicker = false
-                importUris(uris)
+                requestImportUris(uris)
             },
             onDismiss = { showEmbeddedPicker = false }
         )
@@ -284,47 +385,128 @@ private fun TipsyMuseRoot() {
             onBack = { showSettings = false },
             onUpdateDefaults = { transform -> repo.updateSettings(transform) },
             onReprocessAll = {
-                scope.launch {
-                    val currentSettings = repo.settings.value
-                    val snapshot = repo.walls.value
-                    snapshot.forEachIndexed { idx, wall ->
-                        busyText = context.getString(R.string.settings_reprocessing, idx + 1, snapshot.size)
-                        withContext(Dispatchers.IO) {
-                            runCatching {
-                                val (colors, framing) = ImageStore.analyzeWithOptionalFaceDetection(
-                                    context = context,
-                                    originalPath = wall.originalPath,
-                                    targetRatio = phoneAspect,
-                                    settings = currentSettings,
-                                )
-                                val updated = wall.copy(
-                                    fitMode = framing.recommendedMode,
-                                    backdropStyle = currentSettings.defaultBackdropStyle,
-                                    cropOffsetX = framing.cropOffsetX,
-                                    cropOffsetY = framing.cropOffsetY,
-                                    autoCropOffsetX = framing.cropOffsetX,
-                                    autoCropOffsetY = framing.cropOffsetY,
-                                    topColorArgb = colors.rawTop,
-                                    bottomColorArgb = colors.rawBottom,
-                                    solidColorArgb = colors.rawSolid,
-                                    desaturateAmount = currentSettings.defaultDesaturate,
-                                    seamSoften = currentSettings.defaultSeamSoften,
-                                    autoReason = framing.reason,
-                                    manualCrop = false,
-                                    usedFaceDetector = framing.usedFaceDetector,
-                                    renderVersion = wall.renderVersion + 1,
-                                )
-                                WallpaperRenderer.renderAndSaveFull(context, updated, File(updated.renderedPath))
-                                repo.updateWall(updated)
-                            }.onFailure { e ->
-                                repo.log("Reprocess failed ${wall.displayName}: ${e.message}")
-                            }
+                reprocessJob?.cancel()
+                val currentSettings = repo.settings.value
+                val snapshot = repo.walls.value
+                val total = snapshot.size
+                if (total == 0) return@SettingsScreen
+                val doneCount = AtomicInteger(0)
+                val failedCount = AtomicInteger(0)
+                busyText = context.getString(R.string.settings_reprocessing, 0, total)
+                reprocessJob = scope.launch {
+                    val semaphore = Semaphore(ImageStore.recommendedParallelism(context))
+                    val flushMutex = Mutex()
+                    val pendingBatch = ArrayList<WallRecipe>(8)
+
+                    suspend fun flushPending(force: Boolean = false) {
+                        val toWrite = flushMutex.withLock {
+                            if (pendingBatch.isEmpty()) return@withLock emptyList()
+                            if (!force && pendingBatch.size < 6) return@withLock emptyList()
+                            pendingBatch.toList().also { pendingBatch.clear() }
+                        }
+                        if (toWrite.isNotEmpty()) {
+                            repo.updateWalls(toWrite)
                         }
                     }
+
+                    try {
+                        coroutineScope {
+                            snapshot.map { wall ->
+                                async(Dispatchers.IO) {
+                                    semaphore.withPermit {
+                                        ensureActive()
+                                        var finishedItem = false
+                                        try {
+                                            val rotationDegrees = ImageStore.resolveAutoRotationDegrees(
+                                                wall.srcWidth,
+                                                wall.srcHeight,
+                                                currentSettings,
+                                            )
+                                            val (colors, framing) = ImageStore.analyzeWithOptionalFaceDetection(
+                                                context = context,
+                                                originalPath = wall.originalPath,
+                                                targetRatio = phoneAspect,
+                                                settings = currentSettings,
+                                                rotationDegrees = rotationDegrees,
+                                            )
+                                            val updated = wall.copy(
+                                                fitMode = framing.recommendedMode,
+                                                backdropStyle = currentSettings.defaultBackdropStyle,
+                                                contentScale = 1.0f,
+                                                cropOffsetX = framing.cropOffsetX,
+                                                cropOffsetY = framing.cropOffsetY,
+                                                autoCropOffsetX = framing.cropOffsetX,
+                                                autoCropOffsetY = framing.cropOffsetY,
+                                                roundedCorners = currentSettings.defaultRoundedCorners,
+                                                cornerRadius = currentSettings.defaultCornerRadius,
+                                                rotationDegrees = rotationDegrees,
+                                                topColorArgb = colors.rawTop,
+                                                bottomColorArgb = colors.rawBottom,
+                                                solidColorArgb = colors.rawSolid,
+                                                desaturateAmount = currentSettings.defaultDesaturate,
+                                                seamSoften = currentSettings.defaultSeamSoften,
+                                                autoReason = framing.reason,
+                                                manualCrop = false,
+                                                usedFaceDetector = framing.usedFaceDetector,
+                                                renderVersion = wall.renderVersion + 1,
+                                            )
+                                            WallpaperRenderer.renderAndSaveFull(context, updated, File(updated.renderedPath))
+                                            flushMutex.withLock { pendingBatch.add(updated) }
+                                            flushPending(force = false)
+                                            finishedItem = true
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (e: OutOfMemoryError) {
+                                            failedCount.incrementAndGet()
+                                            repo.log("Reprocess OOM ${wall.displayName}: ${e.message}")
+                                            finishedItem = true
+                                        } catch (e: Exception) {
+                                            failedCount.incrementAndGet()
+                                            repo.log("Reprocess failed ${wall.displayName}: ${e.message}")
+                                            finishedItem = true
+                                        }
+                                        if (finishedItem) {
+                                            val finished = doneCount.incrementAndGet()
+                                            if (isActive) {
+                                                withContext(Dispatchers.Main) {
+                                                    if (isActive) {
+                                                        busyText = context.getString(R.string.settings_reprocessing, finished, total)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }.awaitAll()
+                        }
+                    } catch (_: CancellationException) {
+                        withContext(NonCancellable) {
+                            flushPending(force = true)
+                        }
+                        busyText = null
+                        reprocessJob = null
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.batch_stopped, doneCount.get(), total),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                        return@launch
+                    }
+
+                    flushPending(force = true)
                     busyText = null
-                    repo.log("Reprocessed ${snapshot.size} items")
+                    reprocessJob = null
+                    repo.log("Reprocessed $total items (failed=${failedCount.get()})")
+                    if (failedCount.get() > 0) {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.library_import_failed, failedCount.get()),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
                 }
             },
+            onStopReprocess = { reprocessJob?.cancel() },
             onClearLogs = { repo.clearLogs() },
         )
         return
@@ -534,7 +716,9 @@ private fun TipsyMuseRoot() {
                     },
                     onScrolledChanged = { isLibraryScrolled = it },
                     onImportClick = {
-                        if (settings.pickerMode == PickerMode.EMBEDDED) {
+                        if (importingText != null) {
+                            importJob?.cancel()
+                        } else if (settings.pickerMode == PickerMode.EMBEDDED) {
                             showEmbeddedPicker = true
                         } else {
                             picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -603,6 +787,20 @@ private fun TipsyMuseRoot() {
             backdrop = backdrop,
             show = showAboutIcons,
             onDismiss = { showAboutIcons = false },
+        )
+        val pendingCount = pendingImportUris?.size ?: 0
+        ConfirmOverlayDialog(
+            show = pendingImportUris != null,
+            title = stringResource(R.string.import_large_warning_title),
+            summary = stringResource(R.string.import_large_warning_body, pendingCount),
+            confirmText = stringResource(R.string.import_large_warning_confirm),
+            backdrop = backdrop,
+            onConfirm = {
+                val uris = pendingImportUris.orEmpty()
+                pendingImportUris = null
+                startImport(uris)
+            },
+            onDismiss = { pendingImportUris = null },
         )
     }
 }

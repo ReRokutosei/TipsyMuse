@@ -64,17 +64,25 @@ class WallRepository private constructor(private val appContext: Context) {
         tmp.renameTo(file)
     }
 
-    fun addWall(recipe: WallRecipe) {
+    fun addWall(recipe: WallRecipe) = addWalls(listOf(recipe))
+
+    fun addWalls(recipes: List<WallRecipe>) {
+        if (recipes.isEmpty()) return
         synchronized(ioLock) {
-            val next = listOf(recipe) + _walls.value.filterNot { it.id == recipe.id }
+            val incomingIds = recipes.asSequence().map { it.id }.toHashSet()
+            val next = recipes.asReversed() + _walls.value.filterNot { it.id in incomingIds }
             writeAtomic(libraryFile, json.encodeToString(next))
             _walls.value = next
         }
     }
 
-    fun updateWall(recipe: WallRecipe) {
+    fun updateWall(recipe: WallRecipe) = updateWalls(listOf(recipe))
+
+    fun updateWalls(recipes: List<WallRecipe>) {
+        if (recipes.isEmpty()) return
         synchronized(ioLock) {
-            val next = _walls.value.map { if (it.id == recipe.id) recipe else it }
+            val updates = recipes.associateBy { it.id }
+            val next = _walls.value.map { updates[it.id] ?: it }
             writeAtomic(libraryFile, json.encodeToString(next))
             _walls.value = next
         }

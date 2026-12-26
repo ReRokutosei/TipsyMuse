@@ -1,5 +1,6 @@
 package elfy.tipsy.muse.engine
 
+import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -41,10 +42,24 @@ object ImageStore {
     )
 
     const val LANDSCAPE_ROTATE_RATIO_THRESHOLD = 1.4f
+    const val MAX_PICKER_SELECTION = 9999
+    const val LARGE_IMPORT_WARNING_THRESHOLD = 50
 
     fun resolveAutoRotationDegrees(srcW: Int, srcH: Int, settings: AppSettings): Int {
         if (!settings.autoRotateLandscape || srcW <= 0 || srcH <= 0) return 0
         return if (srcW.toFloat() / srcH.toFloat() >= LANDSCAPE_ROTATE_RATIO_THRESHOLD) 90 else 0
+    }
+
+    fun recommendedParallelism(context: Context): Int {
+        val cpuLimit = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
+        val am = context.getSystemService(ActivityManager::class.java)
+        val memClassMb = am?.memoryClass ?: 256
+        val memLimit = when {
+            memClassMb < 192 -> 1
+            memClassMb < 384 -> 2
+            else -> 4
+        }
+        return minOf(cpuLimit, memLimit)
     }
 
     fun originalsDir(context: Context): File = File(context.filesDir, "originals").apply { mkdirs() }

@@ -20,8 +20,14 @@
     <!-- Library -->
     <string name="library_count">已启用 %1$d / %2$d</string>
     <string name="library_import">导入图片</string>
+    <string name="library_stop">停止</string>
     <string name="library_importing">处理中 %1$d / %2$d</string>
     <string name="library_import_skipped">已跳过 %1$d 张动图或不支持格式</string>
+    <string name="library_import_failed">有 %1$d 张处理失败</string>
+    <string name="batch_stopped">已停止，已完成 %1$d / %2$d</string>
+    <string name="import_large_warning_title">警告</string>
+    <string name="import_large_warning_body">即将导入 %1$d 张图片。数量过多易导致卡顿或失败，建议减少至 50 张以内。</string>
+    <string name="import_large_warning_confirm">仍然导入</string>
     <string name="library_empty_title">暂无壁纸</string>
     <string name="library_empty_hint">点击上方按钮导入</string>
     <string name="badge_pad">留边</string>
@@ -182,6 +188,7 @@
     <string name="settings_face_detect">动漫人脸检测</string>
     <string name="settings_face_detect_summary">优先保留人物头肩构图</string>
     <string name="settings_reprocess">重新适配全部</string>
+    <string name="settings_stop_reprocess">停止适配</string>
     <string name="settings_reprocess_summary">按默认规则重新分析并渲染全部原图</string>
     <string name="settings_reprocess_confirm_title">确认重新适配全部壁纸？</string>
     <string name="settings_reprocess_confirm_action">重新适配</string>
