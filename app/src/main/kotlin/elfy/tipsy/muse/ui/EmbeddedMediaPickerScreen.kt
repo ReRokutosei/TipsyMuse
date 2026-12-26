@@ -953,7 +953,7 @@ private fun MiuixMediaGrid(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = 8.dp, end = 10.dp, top = 12.dp, bottom = 10.dp),
+                                .padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 6.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -968,13 +968,20 @@ private fun MiuixMediaGrid(
                                     .clickable { onToggleGroup(group.items) }
                                     .padding(horizontal = 12.dp, vertical = 6.dp)
                             )
-                            MiuixCheckCircle(
-                                isChecked = allSelected,
-                                selectionIndex = -1,
-                                size = 22.dp,
-                                darkBorderOnUnchecked = true,
-                                onClick = { onToggleGroup(group.items) }
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .clickable { onToggleGroup(group.items) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                MiuixCheckCircle(
+                                    isChecked = allSelected,
+                                    selectionIndex = -1,
+                                    size = 22.dp,
+                                    darkBorderOnUnchecked = true
+                                )
+                            }
                         }
                     }
                 }
