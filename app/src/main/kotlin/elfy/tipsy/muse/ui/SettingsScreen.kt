@@ -151,7 +151,7 @@ fun SettingsScreen(
                         .padding(bottom = 18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    TextButton(
+                    ActionTextButton(
                         text = stringResource(R.string.settings_clear_logs),
                         cornerRadius = PillCornerRadius,
                         onClick = onClearLogs,

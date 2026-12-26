@@ -29,7 +29,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -64,6 +66,7 @@ fun RotationScreen(
     onRotateNow: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val listState = rememberLazyListState()
     val isScrolled by remember(listState) { derivedStateOf { listState.canScrollBackward } }
     LaunchedEffect(isScrolled) { onScrolledChanged(isScrolled) }
@@ -140,20 +143,26 @@ fun RotationScreen(
                         modifier = Modifier.padding(top = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        TextButton(
+                        ActionTextButton(
                             text = stringResource(R.string.rotation_prev),
                             enabled = enabledCount > 0,
                             cornerRadius = PillCornerRadius,
                             colors = ButtonDefaults.textButtonColorsPrimary(),
-                            onClick = { onRotateNow(false) },
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onRotateNow(false)
+                            },
                             modifier = Modifier.weight(1f),
                         )
-                        TextButton(
+                        ActionTextButton(
                             text = stringResource(R.string.rotation_next_btn),
                             enabled = enabledCount > 0,
                             cornerRadius = PillCornerRadius,
                             colors = ButtonDefaults.textButtonColorsPrimary(),
-                            onClick = { onRotateNow(true) },
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onRotateNow(true)
+                            },
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -312,7 +321,7 @@ fun RotationScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            TextButton(
+                            ActionTextButton(
                                 text = stringResource(R.string.rotation_request_exact_alarm),
                                 enabled = !exactAlarm,
                                 cornerRadius = PillCornerRadius,
@@ -330,7 +339,7 @@ fun RotationScreen(
                                 },
                                 modifier = Modifier.weight(1f),
                             )
-                            TextButton(
+                            ActionTextButton(
                                 text = stringResource(R.string.rotation_request_doze),
                                 enabled = !ignoreDoze,
                                 cornerRadius = PillCornerRadius,

@@ -202,7 +202,7 @@ private fun LibraryHeaderCard(
                 style = MiuixTheme.textStyles.headline1,
                 fontWeight = FontWeight.Medium,
             )
-            TextButton(
+            ActionTextButton(
                 text = stringResource(
                     if (importingText != null) R.string.library_stop else R.string.library_import,
                 ),

@@ -441,7 +441,7 @@ fun EditorScreen(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        TextButton(
+                        ActionTextButton(
                             text = stringResource(if (saving) R.string.editor_saving else R.string.editor_save),
                             enabled = !saving && hasChanges,
                             cornerRadius = PillCornerRadius,

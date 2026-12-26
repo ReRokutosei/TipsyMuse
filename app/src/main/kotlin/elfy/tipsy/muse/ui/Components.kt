@@ -3,9 +3,20 @@ package elfy.tipsy.muse.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.SystemClock
 import android.util.LruCache
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,8 +27,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,28 +41,38 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import elfy.tipsy.muse.R
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SliderDefaults
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextButtonColors
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
@@ -192,6 +211,99 @@ private fun opaqueCompositeOver(fg: Color, bg: Color): Color {
 
 /** Full-capsule corner radius used for pill buttons across the app. */
 val PillCornerRadius = 999.dp
+
+/**
+ * Full-capsule [TextButton] with a press-bounce animation applied outside miuix's
+ * `squircleSurface`, so the entire pill (background + label) shrinks and rebounds cleanly
+ * even on quick taps.
+ */
+@Composable
+fun ActionTextButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: TextButtonColors = ButtonDefaults.textButtonColors(),
+    insideMargin: PaddingValues = ButtonDefaults.InsideMargin,
+    textStyle: TextStyle? = null,
+    cornerRadius: Dp = PillCornerRadius,
+    sinkAmount: Float = 0.91f,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val scale = remember { Animatable(1f) }
+    var buttonWidthPx by remember { mutableStateOf(0) }
+    var buttonHeightPx by remember { mutableStateOf(0) }
+
+    LaunchedEffect(interactionSource, sinkAmount) {
+        var animJob: Job? = null
+        var pressDownAtMs = 0L
+        interactionSource.interactions.collect { interaction ->
+            when (interaction) {
+                is PressInteraction.Press -> {
+                    pressDownAtMs = SystemClock.uptimeMillis()
+                    animJob?.cancel()
+                    animJob = launch {
+                        scale.animateTo(
+                            targetValue = sinkAmount,
+                            animationSpec = tween(durationMillis = 70, easing = FastOutSlowInEasing),
+                        )
+                    }
+                }
+                is PressInteraction.Release -> {
+                    val prevJob = animJob
+                    val elapsed = SystemClock.uptimeMillis() - pressDownAtMs
+                    animJob = launch {
+                        if (elapsed < 75L) prevJob?.join()
+                        scale.animateTo(
+                            targetValue = 1f,
+                            animationSpec = spring(dampingRatio = 0.56f, stiffness = 520f),
+                        )
+                    }
+                }
+                is PressInteraction.Cancel -> {
+                    animJob?.cancel()
+                    animJob = launch {
+                        scale.animateTo(
+                            targetValue = 1f,
+                            animationSpec = spring(dampingRatio = 0.68f, stiffness = 600f),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    val density = LocalDensity.current
+    val maxSidePx = maxOf(buttonWidthPx, buttonHeightPx)
+    val refPx = with(density) { 220.dp.toPx() }
+    val strength = if (maxSidePx <= 0) 1f else (2f / (1f + maxOf(1f, maxSidePx / refPx))).coerceAtLeast(0.75f)
+
+    Box(
+        modifier = modifier
+            .onSizeChanged {
+                buttonWidthPx = it.width
+                buttonHeightPx = it.height
+            }
+            .graphicsLayer {
+                val s = 1f + (scale.value - 1f) * strength
+                scaleX = s
+                scaleY = s
+            },
+        propagateMinConstraints = true,
+    ) {
+        TextButton(
+            text = text,
+            onClick = onClick,
+            enabled = enabled,
+            cornerRadius = cornerRadius,
+            colors = colors,
+            insideMargin = insideMargin,
+            textStyle = textStyle,
+            interactionSource = interactionSource,
+            indication = LocalIndication.current,
+        )
+    }
+}
 
 @Composable
 internal fun ValueSliderWithSteps(

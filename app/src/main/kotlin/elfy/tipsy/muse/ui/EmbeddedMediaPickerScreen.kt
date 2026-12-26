@@ -359,7 +359,7 @@ fun EmbeddedMediaPickerScreen(
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(14.dp))
-                TextButton(
+                ActionTextButton(
                     text = stringResource(R.string.picker_grant),
                     cornerRadius = PillCornerRadius,
                     colors = ButtonDefaults.textButtonColorsPrimary(),
@@ -410,7 +410,7 @@ fun EmbeddedMediaPickerScreen(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
-                        TextButton(
+                        ActionTextButton(
                             text = stringResource(R.string.picker_add_more),
                             cornerRadius = PillCornerRadius,
                             textStyle = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Medium),
@@ -459,7 +459,7 @@ fun EmbeddedMediaPickerScreen(
                                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                                 )
                                 Spacer(Modifier.height(12.dp))
-                                TextButton(
+                                ActionTextButton(
                                     text = stringResource(R.string.picker_retry),
                                     cornerRadius = PillCornerRadius,
                                     colors = ButtonDefaults.textButtonColorsPrimary(),
