@@ -15,7 +15,10 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class WallRepository private constructor(private val appContext: Context) {
+class WallRepository private constructor(
+    private val appContext: Context,
+    val baseDir: File = appContext.filesDir,
+) {
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -24,9 +27,9 @@ class WallRepository private constructor(private val appContext: Context) {
     private val ioLock = Any()
     private val logFormatter = SimpleDateFormat("MM-dd HH:mm:ss", Locale.US)
 
-    private val libraryFile = File(appContext.filesDir, "library.json")
-    private val settingsFile = File(appContext.filesDir, "settings.json")
-    private val logFile = File(appContext.filesDir, "events.log")
+    private val libraryFile = File(baseDir, "library.json")
+    private val settingsFile = File(baseDir, "settings.json")
+    private val logFile = File(baseDir, "events.log")
 
     private val _walls = MutableStateFlow(loadWalls())
     val walls: StateFlow<List<WallRecipe>> = _walls.asStateFlow()
@@ -148,6 +151,11 @@ class WallRepository private constructor(private val appContext: Context) {
             return instance ?: synchronized(this) {
                 instance ?: WallRepository(context.applicationContext).also { instance = it }
             }
+        }
+
+        fun createIsolated(context: Context, baseDir: File): WallRepository {
+            baseDir.mkdirs()
+            return WallRepository(context.applicationContext, baseDir)
         }
     }
 }

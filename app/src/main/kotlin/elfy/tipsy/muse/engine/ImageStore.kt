@@ -62,8 +62,11 @@ object ImageStore {
         return minOf(cpuLimit, memLimit)
     }
 
-    fun originalsDir(context: Context): File = File(context.filesDir, "originals").apply { mkdirs() }
-    fun renderedDir(context: Context): File = File(context.filesDir, "rendered").apply { mkdirs() }
+    fun originalsDir(context: Context, baseDir: File = context.filesDir): File =
+        File(baseDir, "originals").apply { mkdirs() }
+
+    fun renderedDir(context: Context, baseDir: File = context.filesDir): File =
+        File(baseDir, "rendered").apply { mkdirs() }
 
     fun analyzeWithOptionalFaceDetection(
         context: Context,
@@ -111,6 +114,7 @@ object ImageStore {
         context: Context,
         uri: Uri,
         settings: AppSettings,
+        baseDir: File = context.filesDir,
     ): WallRecipe {
         val mime = context.contentResolver.getType(uri)?.lowercase()?.trim().orEmpty()
         if (mime.isNotEmpty() && mime !in STATIC_IMAGE_MIME_TYPES) {
@@ -122,10 +126,36 @@ object ImageStore {
         val ext = resolveStaticExtension(displayName, mime)
             ?: throw UnsupportedImageException("Unsupported image format: $displayName ($mime)")
 
-        val originalFile = File(originalsDir(context), "$id.$ext")
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            FileOutputStream(originalFile).use { output -> input.copyTo(output) }
-        } ?: error("Cannot read image")
+        return importFromStream(
+            context = context,
+            id = id,
+            displayName = displayName,
+            ext = ext,
+            settings = settings,
+            baseDir = baseDir,
+        ) { originalFile ->
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(originalFile).use { output -> input.copyTo(output) }
+            } ?: error("Cannot read image")
+        }
+    }
+
+    fun importFromStream(
+        context: Context,
+        id: String,
+        displayName: String,
+        ext: String,
+        settings: AppSettings,
+        baseDir: File = context.filesDir,
+        writeOriginal: (File) -> Unit,
+    ): WallRecipe {
+        val originalFile = File(originalsDir(context, baseDir), "$id.$ext")
+        try {
+            writeOriginal(originalFile)
+        } catch (t: Throwable) {
+            originalFile.delete()
+            throw t
+        }
 
         if (isAnimatedOrUnsupportedHeader(originalFile)) {
             originalFile.delete()
@@ -148,7 +178,7 @@ object ImageStore {
         rot.recycle()
 
         val rotationDegrees = resolveAutoRotationDegrees(srcW, srcH, settings)
-        val renderedFile = File(renderedDir(context), "$id.jpg")
+        val renderedFile = File(renderedDir(context, baseDir), "$id.jpg")
         try {
             val (colors, framing) = analyzeWithOptionalFaceDetection(
                 context = context,

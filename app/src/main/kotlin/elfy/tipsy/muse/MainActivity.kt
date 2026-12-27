@@ -1,6 +1,7 @@
 package elfy.tipsy.muse
 
 import android.Manifest
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
@@ -20,9 +21,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +40,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import elfy.tipsy.muse.data.WallRepository
+import elfy.tipsy.muse.demo.DemoMode
+import elfy.tipsy.muse.demo.DemoRequest
+import elfy.tipsy.muse.demo.DemoScene
 import elfy.tipsy.muse.engine.ImageStore
 import elfy.tipsy.muse.engine.UnsupportedImageException
 import elfy.tipsy.muse.engine.WallpaperRenderer
@@ -107,12 +113,16 @@ private enum class MainTab(@StringRes val labelRes: Int, val symbol: VariableSym
 class MainActivity : ComponentActivity() {
     private val notifPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    private var demoRequest by mutableStateOf<DemoRequest?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         window.isNavigationBarContrastEnforced = false
         super.onCreate(savedInstanceState)
-        notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        demoRequest = DemoMode.parseRequest(intent)
+        if (demoRequest == null) {
+            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
 
         setContent {
             val isDark = isSystemInDarkTheme()
@@ -142,10 +152,19 @@ class MainActivity : ComponentActivity() {
                     colors = adaptedColors,
                     textStyles = textStyles,
                 ) {
-                    TipsyMuseRoot()
+                    val activeDemo = demoRequest
+                    key(activeDemo) {
+                        TipsyMuseRoot(demoRequest = activeDemo)
+                    }
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        demoRequest = DemoMode.parseRequest(intent)
     }
 
     override fun onStop() {
@@ -157,22 +176,36 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun TipsyMuseRoot() {
+private fun TipsyMuseRoot(demoRequest: DemoRequest?) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val repo = remember { WallRepository.get(context) }
+    val isDemo = demoRequest != null
+    val repo = remember(demoRequest) {
+        if (demoRequest != null) {
+            WallRepository.createIsolated(context, DemoMode.resolveBaseDir(context))
+        } else {
+            WallRepository.get(context)
+        }
+    }
     val walls by repo.walls.collectAsState()
     val settings by repo.settings.collectAsState()
     val logs by repo.logs.collectAsState()
     val screen = remember { WallpaperRenderer.targetScreenSize(context) }
     val phoneAspect = remember(screen) { screen.x.toFloat() / screen.y.toFloat() }
 
-    var activeTab by rememberSaveable { mutableStateOf(MainTab.LIBRARY) }
-    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var activeTab by rememberSaveable {
+        mutableStateOf(
+            if (demoRequest?.scene == DemoScene.ROTATION) MainTab.ROTATION else MainTab.LIBRARY,
+        )
+    }
+    var showSettings by rememberSaveable {
+        mutableStateOf(demoRequest?.scene == DemoScene.SETTINGS)
+    }
     var showAboutIcons by remember { mutableStateOf(false) }
     var carouselWallId by rememberSaveable { mutableStateOf<String?>(null) }
     var carouselPage by rememberSaveable { mutableIntStateOf(0) }
     var editingWallId by remember { mutableStateOf<String?>(null) }
+    var demoEditorOpened by remember { mutableStateOf(false) }
     var showEmbeddedPicker by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(emptySet<String>()) }
     var selectionMode by remember { mutableStateOf(false) }
@@ -183,6 +216,24 @@ private fun TipsyMuseRoot() {
     var reprocessJob by remember { mutableStateOf<Job?>(null) }
     var editorSaving by remember { mutableStateOf(false) }
     var editorStatus by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(demoRequest) {
+        if (demoRequest != null) {
+            DemoMode.seedIfNeeded(
+                context = context,
+                repo = repo,
+                scene = demoRequest.scene,
+                onProgress = { done, total ->
+                    importingText = context.getString(R.string.library_importing, done, total)
+                },
+            )
+            importingText = null
+            if (demoRequest.scene == DemoScene.EDITOR && !demoEditorOpened) {
+                demoEditorOpened = true
+                editingWallId = repo.walls.value.firstOrNull()?.id
+            }
+        }
+    }
 
     val startImport: (List<Uri>) -> Unit = { uris ->
         if (uris.isNotEmpty()) {
@@ -217,7 +268,7 @@ private fun TipsyMuseRoot() {
                                     ensureActive()
                                     var finishedItem = false
                                     try {
-                                        val recipe = ImageStore.importAndAnalyze(context, uri, currentSettings)
+                                        val recipe = ImageStore.importAndAnalyze(context, uri, currentSettings, baseDir = repo.baseDir)
                                         flushMutex.withLock { pendingBatch.add(recipe) }
                                         flushPending(force = false)
                                         repo.log("Imported ${recipe.displayName} mode=${recipe.fitMode.name} rot=${recipe.rotationDegrees} face=${recipe.usedFaceDetector}")
@@ -357,7 +408,7 @@ private fun TipsyMuseRoot() {
                         )
                         WallpaperRenderer.renderAndSaveFull(context, bumped, File(bumped.renderedPath))
                         repo.updateWall(bumped)
-                        RotationEngine.applyRecipe(context, bumped, target, "editor")
+                        RotationEngine.applyRecipe(context, bumped, target, "editor", repo)
                     }
                     editorSaving = false
                     editorStatus = if (ok) {
@@ -751,7 +802,7 @@ private fun TipsyMuseRoot() {
                     onScrolledChanged = { isRotationScrolled = it },
                     onToggleRotation = { enabled ->
                         repo.updateSettings { it.copy(rotationEnabled = enabled) }
-                        RotationScheduler.sync(context)
+                        if (!isDemo) RotationScheduler.sync(context)
                         repo.log("Rotation enabled=$enabled")
                     },
                     onToggleShuffle = { shuffle ->
@@ -767,13 +818,13 @@ private fun TipsyMuseRoot() {
                     },
                     onSelectInterval = { interval ->
                         repo.updateSettings { it.copy(interval = interval) }
-                        RotationScheduler.sync(context)
+                        if (!isDemo) RotationScheduler.sync(context)
                         repo.log("Interval -> ${interval.name}")
                     },
                     onRotateNow = { forward ->
                         scope.launch {
                             withContext(Dispatchers.IO) {
-                                RotationEngine.rotateStep(context, "manual", forward = forward)
+                                RotationEngine.rotateStep(context, "manual", forward = forward, repo = repo)
                             }
                         }
                     },

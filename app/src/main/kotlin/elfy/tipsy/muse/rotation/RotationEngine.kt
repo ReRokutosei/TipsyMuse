@@ -40,8 +40,8 @@ object RotationEngine {
         recipe: WallRecipe,
         target: RotationTarget,
         source: String,
+        repo: WallRepository = WallRepository.get(context),
     ): Boolean {
-        val repo = WallRepository.get(context)
         val renderedFile = File(recipe.renderedPath)
         return try {
             if (!renderedFile.exists()) {
@@ -73,8 +73,12 @@ object RotationEngine {
         }
     }
 
-    fun rotateStep(context: Context, source: String, forward: Boolean = true): Boolean {
-        val repo = WallRepository.get(context)
+    fun rotateStep(
+        context: Context,
+        source: String,
+        forward: Boolean = true,
+        repo: WallRepository = WallRepository.get(context),
+    ): Boolean {
         val enabled = repo.walls.value.filter { it.enabled }
         if (enabled.isEmpty()) {
             repo.log("Skip [$source]: empty queue")
@@ -99,13 +103,13 @@ object RotationEngine {
                 shuffle = settings.shuffle,
                 forward = forward,
             )
-            val okSystem = applyRecipe(context, nextSystem, RotationTarget.SYSTEM, source)
+            val okSystem = applyRecipe(context, nextSystem, RotationTarget.SYSTEM, source, repo)
             try {
                 Thread.sleep(SPLIT_APPLY_GUARD_MS)
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
             }
-            val okLock = applyRecipe(context, nextLock, RotationTarget.LOCK, source)
+            val okLock = applyRecipe(context, nextLock, RotationTarget.LOCK, source, repo)
             return okSystem && okLock
         }
         val lastId = when (settings.target) {
@@ -114,7 +118,7 @@ object RotationEngine {
             RotationTarget.BOTH -> settings.lastWallId
         }
         val next = pickWall(enabled, lastId, settings.shuffle, forward)
-        return applyRecipe(context, next, settings.target, source)
+        return applyRecipe(context, next, settings.target, source, repo)
     }
 
     private fun pickWall(
