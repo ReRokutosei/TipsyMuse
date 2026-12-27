@@ -8,7 +8,6 @@ import android.os.CancellationSignal
 import android.util.LruCache
 import android.util.Size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,11 +17,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.max
 
@@ -117,21 +112,16 @@ internal fun rememberMediaThumbnail(
         mutableStateOf(MediaThumbLoader.getCached(cacheKey)?.asImageBitmap())
     }
 
-    DisposableEffect(cacheKey) {
-        if (bitmap != null || uriString.isEmpty()) {
-            return@DisposableEffect onDispose {}
-        }
+    LaunchedEffect(cacheKey) {
+        if (bitmap != null || uriString.isEmpty()) return@LaunchedEffect
         val signal = CancellationSignal()
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        val job: Job = scope.launch {
+        try {
             val loaded = MediaThumbLoader.load(context, uriString, quantized, cacheKey, signal)
             if (loaded != null) {
                 bitmap = loaded.asImageBitmap()
             }
-        }
-        onDispose {
+        } finally {
             signal.cancel()
-            job.cancel()
         }
     }
 

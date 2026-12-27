@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -62,9 +64,18 @@ class WallRepository private constructor(
     private fun writeAtomic(file: File, content: String) {
         file.parentFile?.mkdirs()
         val tmp = File(file.parentFile, "${file.name}.tmp")
-        tmp.writeText(content)
-        if (file.exists()) file.delete()
-        tmp.renameTo(file)
+        try {
+            FileOutputStream(tmp).use { out ->
+                out.write(content.toByteArray(Charsets.UTF_8))
+                out.flush()
+                out.fd.sync()
+            }
+            if (!tmp.renameTo(file)) {
+                throw IOException("Failed to rename ${tmp.name} to ${file.name}")
+            }
+        } finally {
+            if (tmp.exists()) tmp.delete()
+        }
     }
 
     fun addWall(recipe: WallRecipe) = addWalls(listOf(recipe))
@@ -104,8 +115,18 @@ class WallRepository private constructor(
                 File(it.originalPath).delete()
                 File(it.renderedPath).delete()
             }
-            if (_settings.value.lastWallId in ids) {
-                updateSettingsLocked(_settings.value.copy(lastWallId = null))
+            val curSettings = _settings.value
+            val clearLast = curSettings.lastWallId in ids
+            val clearSystem = curSettings.lastSystemWallId in ids
+            val clearLock = curSettings.lastLockWallId in ids
+            if (clearLast || clearSystem || clearLock) {
+                updateSettingsLocked(
+                    curSettings.copy(
+                        lastWallId = if (clearLast) null else curSettings.lastWallId,
+                        lastSystemWallId = if (clearSystem) null else curSettings.lastSystemWallId,
+                        lastLockWallId = if (clearLock) null else curSettings.lastLockWallId,
+                    ),
+                )
             }
         }
     }

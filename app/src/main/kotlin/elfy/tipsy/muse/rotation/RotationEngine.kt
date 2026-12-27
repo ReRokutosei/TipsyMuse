@@ -20,6 +20,8 @@ import android.content.pm.ServiceInfo
 import android.graphics.BitmapFactory
 import android.os.IBinder
 import android.os.PowerManager
+import android.util.Log
+import elfy.tipsy.muse.BuildConfig
 import elfy.tipsy.muse.R
 import elfy.tipsy.muse.data.WallRepository
 import elfy.tipsy.muse.engine.WallpaperRenderer
@@ -34,6 +36,7 @@ private val rotationExecutor = Executors.newSingleThreadExecutor()
 
 object RotationEngine {
     private const val SPLIT_APPLY_GUARD_MS = 150L
+    private val rotationLock = Any()
 
     fun applyRecipe(
         context: Context,
@@ -41,18 +44,23 @@ object RotationEngine {
         target: RotationTarget,
         source: String,
         repo: WallRepository = WallRepository.get(context),
-    ): Boolean {
+        applySystemWallpaper: Boolean = true,
+    ): Boolean = synchronized(rotationLock) {
         val renderedFile = File(recipe.renderedPath)
-        return try {
+        try {
             if (!renderedFile.exists()) {
                 WallpaperRenderer.renderAndSaveFull(context, recipe, renderedFile)
             }
-            val bitmap = BitmapFactory.decodeFile(renderedFile.absolutePath)
-                ?: error("Decode failed: ${renderedFile.name}")
-            val returnedId = try {
-                WallpaperManager.getInstance(context).setBitmap(bitmap, null, false, target.flag)
-            } finally {
-                bitmap.recycle()
+            val returnedId = if (applySystemWallpaper) {
+                val bitmap = BitmapFactory.decodeFile(renderedFile.absolutePath)
+                    ?: error("Decode failed: ${renderedFile.name}")
+                try {
+                    WallpaperManager.getInstance(context).setBitmap(bitmap, null, false, target.flag)
+                } finally {
+                    bitmap.recycle()
+                }
+            } else {
+                -1
             }
             val now = System.currentTimeMillis()
             val latest = repo.walls.value.firstOrNull { it.id == recipe.id } ?: recipe
@@ -65,7 +73,8 @@ object RotationEngine {
                     lastRotatedAt = now,
                 )
             }
-            repo.log("Applied [$source -> ${target.name}] ${recipe.displayName} id=$returnedId")
+            val prefix = if (applySystemWallpaper) "Applied" else "Demo applied"
+            repo.log("$prefix [$source -> ${target.name}] ${recipe.displayName} id=$returnedId")
             true
         } catch (t: Throwable) {
             repo.log("Apply failed [$source -> ${target.name}] ${recipe.displayName}: ${t.javaClass.simpleName}: ${t.message}")
@@ -78,11 +87,12 @@ object RotationEngine {
         source: String,
         forward: Boolean = true,
         repo: WallRepository = WallRepository.get(context),
-    ): Boolean {
+        applySystemWallpaper: Boolean = true,
+    ): Boolean = synchronized(rotationLock) {
         val enabled = repo.walls.value.filter { it.enabled }
         if (enabled.isEmpty()) {
             repo.log("Skip [$source]: empty queue")
-            return false
+            return@synchronized false
         }
         val settings = repo.settings.value
         if (settings.target == RotationTarget.BOTH && settings.separateTargets) {
@@ -103,14 +113,16 @@ object RotationEngine {
                 shuffle = settings.shuffle,
                 forward = forward,
             )
-            val okSystem = applyRecipe(context, nextSystem, RotationTarget.SYSTEM, source, repo)
-            try {
-                Thread.sleep(SPLIT_APPLY_GUARD_MS)
-            } catch (_: InterruptedException) {
-                Thread.currentThread().interrupt()
+            val okSystem = applyRecipe(context, nextSystem, RotationTarget.SYSTEM, source, repo, applySystemWallpaper)
+            if (applySystemWallpaper) {
+                try {
+                    Thread.sleep(SPLIT_APPLY_GUARD_MS)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                }
             }
-            val okLock = applyRecipe(context, nextLock, RotationTarget.LOCK, source, repo)
-            return okSystem && okLock
+            val okLock = applyRecipe(context, nextLock, RotationTarget.LOCK, source, repo, applySystemWallpaper)
+            return@synchronized okSystem && okLock
         }
         val lastId = when (settings.target) {
             RotationTarget.SYSTEM -> settings.lastSystemWallId ?: settings.lastWallId
@@ -118,7 +130,7 @@ object RotationEngine {
             RotationTarget.BOTH -> settings.lastWallId
         }
         val next = pickWall(enabled, lastId, settings.shuffle, forward)
-        return applyRecipe(context, next, settings.target, source, repo)
+        return@synchronized applyRecipe(context, next, settings.target, source, repo, applySystemWallpaper)
     }
 
     private fun pickWall(
@@ -147,7 +159,7 @@ object RotationScheduler {
     private const val JOB_ID = 4201
     const val ACTION_ALARM_ROTATE = "elfy.tipsy.muse.ACTION_ALARM_ROTATE"
 
-    fun sync(context: Context) {
+    fun sync(context: Context, forceReschedule: Boolean = false) {
         val appCtx = context.applicationContext
         val repo = WallRepository.get(appCtx)
         val settings = repo.settings.value
@@ -161,7 +173,12 @@ object RotationScheduler {
 
         if (settings.interval.isTimed) {
             ScreenEventService.stop(appCtx)
-            scheduleNextAlarm(appCtx, settings.interval)
+            val now = System.currentTimeMillis()
+            val persisted = settings.nextRotationAt
+            val remaining = persisted - now
+            val canReuse = !forceReschedule && remaining > 0L && remaining <= settings.interval.intervalMs
+            val triggerAt = if (canReuse) persisted else now + settings.interval.intervalMs
+            scheduleAlarmAt(appCtx, triggerAt, updateNextRotationAt = !canReuse)
             scheduleBackupJob(appCtx, settings.interval)
         } else {
             cancelAlarm(appCtx)
@@ -173,9 +190,17 @@ object RotationScheduler {
 
     fun scheduleNextAlarm(context: Context, interval: RotationInterval) {
         val appCtx = context.applicationContext
-        val am = appCtx.getSystemService(AlarmManager::class.java)
         val triggerAt = System.currentTimeMillis() + interval.intervalMs
-        val pi = alarmPendingIntent(appCtx)
+        scheduleAlarmAt(appCtx, triggerAt, updateNextRotationAt = true)
+    }
+
+    private fun scheduleAlarmAt(
+        context: Context,
+        triggerAt: Long,
+        updateNextRotationAt: Boolean,
+    ) {
+        val am = context.getSystemService(AlarmManager::class.java)
+        val pi = alarmPendingIntent(context)
         val exact = am.canScheduleExactAlarms()
         try {
             if (exact) {
@@ -183,9 +208,11 @@ object RotationScheduler {
             } else {
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
             }
-            WallRepository.get(appCtx).updateSettings { it.copy(nextRotationAt = triggerAt) }
+            if (updateNextRotationAt) {
+                WallRepository.get(context).updateSettings { it.copy(nextRotationAt = triggerAt) }
+            }
         } catch (t: Throwable) {
-            WallRepository.get(appCtx).log("Alarm error: ${t.javaClass.simpleName}: ${t.message}")
+            WallRepository.get(context).log("Alarm error: ${t.javaClass.simpleName}: ${t.message}")
         }
     }
 
@@ -229,21 +256,27 @@ class AlarmReceiver : BroadcastReceiver() {
         if (intent?.action != RotationScheduler.ACTION_ALARM_ROTATE) return
         val appCtx = context.applicationContext
         val pending = goAsync()
-        val pm = appCtx.getSystemService(PowerManager::class.java)
-        val wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TipsyMuse:Alarm").apply {
-            acquire(20_000L)
-        }
-        rotationExecutor.execute {
-            try {
-                val settings = WallRepository.get(appCtx).settings.value
-                if (settings.rotationEnabled && settings.interval.isTimed) {
-                    RotationEngine.rotateStep(appCtx, "alarm")
-                    RotationScheduler.scheduleNextAlarm(appCtx, settings.interval)
+        val wl = runCatching {
+            appCtx.getSystemService(PowerManager::class.java)
+                ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TipsyMuse:Alarm")
+                ?.apply { acquire(10_000L) }
+        }.getOrNull()
+        try {
+            rotationExecutor.execute {
+                try {
+                    val settings = WallRepository.get(appCtx).settings.value
+                    if (settings.rotationEnabled && settings.interval.isTimed) {
+                        RotationEngine.rotateStep(appCtx, "alarm")
+                        RotationScheduler.scheduleNextAlarm(appCtx, settings.interval)
+                    }
+                } finally {
+                    runCatching { if (wl?.isHeld == true) wl.release() }
+                    pending.finish()
                 }
-            } finally {
-                if (wl.isHeld) wl.release()
-                pending.finish()
             }
+        } catch (_: Throwable) {
+            runCatching { if (wl?.isHeld == true) wl.release() }
+            pending.finish()
         }
     }
 }
@@ -295,7 +328,18 @@ class ScreenEventService : Service() {
                 if (!settings.rotationEnabled) return
                 val act = intent?.action ?: return
                 if (act == Intent.ACTION_SCREEN_OFF && settings.interval == RotationInterval.SCREEN_OFF) {
-                    rotationExecutor.execute { RotationEngine.rotateStep(appCtx, "screen_off") }
+                    rotationExecutor.execute {
+                        val wl = runCatching {
+                            appCtx.getSystemService(PowerManager::class.java)
+                                ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TipsyMuse:ScreenOff")
+                                ?.apply { acquire(8_000L) }
+                        }.getOrNull()
+                        try {
+                            RotationEngine.rotateStep(appCtx, "screen_off")
+                        } finally {
+                            runCatching { if (wl?.isHeld == true) wl.release() }
+                        }
+                    }
                 } else if (act == Intent.ACTION_USER_PRESENT && settings.interval == RotationInterval.UNLOCK) {
                     rotationExecutor.execute { RotationEngine.rotateStep(appCtx, "unlock") }
                 }
@@ -343,10 +387,15 @@ class ScreenEventService : Service() {
     }
 
     companion object {
+        private const val TAG = "ScreenEventService"
+
         fun start(context: Context) {
             try {
                 context.startForegroundService(Intent(context, ScreenEventService::class.java))
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                if (BuildConfig.DEBUG) {
+                    Log.w(TAG, "Failed to start ScreenEventService", t)
+                }
             }
         }
 

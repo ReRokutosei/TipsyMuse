@@ -132,6 +132,8 @@
     <string name="editor_save">保存</string>
     <string name="editor_saving">渲染中</string>
     <string name="editor_saved">已保存</string>
+    <string name="editor_save_failed">保存失败</string>
+    <string name="editor_load_failed">加载图片失败</string>
     <string name="editor_applied">已设为%1$s</string>
     <string name="editor_apply_failed">设置失败</string>
     <string name="editor_clock_date">12月20日 星期日</string>

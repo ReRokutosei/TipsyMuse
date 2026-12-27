@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -169,7 +170,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) {
+        if (!isChangingConfigurations && demoRequest == null) {
             LauncherIconRotator.rotateDailyIfNeeded(this)
         }
     }
@@ -205,7 +206,7 @@ private fun TipsyMuseRoot(demoRequest: DemoRequest?) {
     var carouselWallId by rememberSaveable { mutableStateOf<String?>(null) }
     var carouselPage by rememberSaveable { mutableIntStateOf(0) }
     var editingWallId by remember { mutableStateOf<String?>(null) }
-    var demoEditorOpened by remember { mutableStateOf(false) }
+    var demoEditorOpened by rememberSaveable { mutableStateOf(false) }
     var showEmbeddedPicker by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(emptySet<String>()) }
     var selectionMode by remember { mutableStateOf(false) }
@@ -214,8 +215,8 @@ private fun TipsyMuseRoot(demoRequest: DemoRequest?) {
     var pendingImportUris by remember { mutableStateOf<List<Uri>?>(null) }
     var busyText by remember { mutableStateOf<String?>(null) }
     var reprocessJob by remember { mutableStateOf<Job?>(null) }
-    var editorSaving by remember { mutableStateOf(false) }
-    var editorStatus by remember { mutableStateOf<String?>(null) }
+    var savingWallIds by remember { mutableStateOf(emptySet<String>()) }
+    var editorStatus by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     LaunchedEffect(demoRequest) {
         if (demoRequest != null) {
@@ -371,56 +372,99 @@ private fun TipsyMuseRoot(demoRequest: DemoRequest?) {
             initialRecipe = editingWall,
             phoneAspect = phoneAspect,
             rotationEnabled = settings.rotationEnabled,
-            saving = editorSaving,
-            statusMessage = editorStatus,
+            saving = editingWall.id in savingWallIds,
+            statusMessage = editorStatus?.takeIf { it.first == editingWall.id }?.second,
             onBack = {
                 editingWallId = null
                 editorStatus = null
             },
             onSave = { updated ->
+                val wallId = updated.id
                 scope.launch {
-                    editorSaving = true
-                    editorStatus = context.getString(R.string.editor_saving)
-                    withContext(Dispatchers.IO) {
-                        val latest = repo.walls.value.firstOrNull { it.id == updated.id }
-                        val bumped = updated.copy(
-                            lastShownAt = latest?.lastShownAt ?: updated.lastShownAt,
-                            renderVersion = (latest?.renderVersion ?: updated.renderVersion) + 1,
-                        )
-                        WallpaperRenderer.renderAndSaveFull(context, bumped, File(bumped.renderedPath))
-                        repo.updateWall(bumped)
-                        repo.log("Saved ${bumped.displayName}")
+                    savingWallIds = savingWallIds + wallId
+                    if (editingWallId == wallId) {
+                        editorStatus = wallId to context.getString(R.string.editor_saving)
                     }
-                    editorSaving = false
-                    editorStatus = context.getString(R.string.editor_saved)
+                    val ok = try {
+                        withContext(Dispatchers.IO) {
+                            val latest = repo.walls.value.firstOrNull { it.id == wallId }
+                            val bumped = updated.copy(
+                                lastShownAt = latest?.lastShownAt ?: updated.lastShownAt,
+                                renderVersion = (latest?.renderVersion ?: updated.renderVersion) + 1,
+                            )
+                            WallpaperRenderer.renderAndSaveFull(context, bumped, File(bumped.renderedPath))
+                            repo.updateWall(bumped)
+                            repo.log("Saved ${bumped.displayName}")
+                        }
+                        true
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (t: Throwable) {
+                        if (BuildConfig.DEBUG) {
+                            Log.w("TipsyMuse", "Save failed: ${updated.displayName}", t)
+                        }
+                        repo.log("Save failed ${updated.displayName}: ${t.javaClass.simpleName}: ${t.message}")
+                        false
+                    } finally {
+                        savingWallIds = savingWallIds - wallId
+                    }
+                    if (editingWallId == wallId) {
+                        editorStatus = wallId to context.getString(
+                            if (ok) R.string.editor_saved else R.string.editor_save_failed,
+                        )
+                    }
                 }
             },
             onApplyNow = { updated, target ->
+                val wallId = updated.id
                 scope.launch {
-                    editorSaving = true
+                    savingWallIds = savingWallIds + wallId
                     val targetLabel = context.getString(target.labelRes)
-                    editorStatus = context.getString(R.string.editor_saving)
-                    val ok = withContext(Dispatchers.IO) {
-                        val latest = repo.walls.value.firstOrNull { it.id == updated.id }
-                        val bumped = updated.copy(
-                            lastShownAt = latest?.lastShownAt ?: updated.lastShownAt,
-                            renderVersion = (latest?.renderVersion ?: updated.renderVersion) + 1,
-                        )
-                        WallpaperRenderer.renderAndSaveFull(context, bumped, File(bumped.renderedPath))
-                        repo.updateWall(bumped)
-                        RotationEngine.applyRecipe(context, bumped, target, "editor", repo)
+                    if (editingWallId == wallId) {
+                        editorStatus = wallId to context.getString(R.string.editor_saving)
                     }
-                    editorSaving = false
-                    editorStatus = if (ok) {
-                        context.getString(R.string.editor_applied, targetLabel)
-                    } else {
-                        context.getString(R.string.editor_apply_failed)
+                    val ok = try {
+                        withContext(Dispatchers.IO) {
+                            val latest = repo.walls.value.firstOrNull { it.id == wallId }
+                            val bumped = updated.copy(
+                                lastShownAt = latest?.lastShownAt ?: updated.lastShownAt,
+                                renderVersion = (latest?.renderVersion ?: updated.renderVersion) + 1,
+                            )
+                            WallpaperRenderer.renderAndSaveFull(context, bumped, File(bumped.renderedPath))
+                            repo.updateWall(bumped)
+                            RotationEngine.applyRecipe(
+                                context = context,
+                                recipe = bumped,
+                                target = target,
+                                source = "editor",
+                                repo = repo,
+                                applySystemWallpaper = !isDemo,
+                            )
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (t: Throwable) {
+                        if (BuildConfig.DEBUG) {
+                            Log.w("TipsyMuse", "Apply failed: ${updated.displayName}", t)
+                        }
+                        repo.log("Apply failed [editor -> ${target.name}] ${updated.displayName}: ${t.javaClass.simpleName}: ${t.message}")
+                        false
+                    } finally {
+                        savingWallIds = savingWallIds - wallId
+                    }
+                    if (editingWallId == wallId) {
+                        editorStatus = wallId to if (ok) {
+                            context.getString(R.string.editor_applied, targetLabel)
+                        } else {
+                            context.getString(R.string.editor_apply_failed)
+                        }
                     }
                 }
             },
             onDelete = { recipe ->
                 repo.deleteWall(recipe.id)
                 repo.log("Deleted ${recipe.displayName}")
+                savingWallIds = savingWallIds - recipe.id
                 editingWallId = null
                 editorStatus = null
             },
@@ -818,13 +862,19 @@ private fun TipsyMuseRoot(demoRequest: DemoRequest?) {
                     },
                     onSelectInterval = { interval ->
                         repo.updateSettings { it.copy(interval = interval) }
-                        if (!isDemo) RotationScheduler.sync(context)
+                        if (!isDemo) RotationScheduler.sync(context, forceReschedule = true)
                         repo.log("Interval -> ${interval.name}")
                     },
                     onRotateNow = { forward ->
                         scope.launch {
                             withContext(Dispatchers.IO) {
-                                RotationEngine.rotateStep(context, "manual", forward = forward, repo = repo)
+                                RotationEngine.rotateStep(
+                                    context = context,
+                                    source = "manual",
+                                    forward = forward,
+                                    repo = repo,
+                                    applySystemWallpaper = !isDemo,
+                                )
                             }
                         }
                     },

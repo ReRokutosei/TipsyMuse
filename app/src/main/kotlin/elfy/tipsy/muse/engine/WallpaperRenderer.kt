@@ -21,6 +21,7 @@ import elfy.tipsy.muse.model.FitMode
 import elfy.tipsy.muse.model.WallRecipe
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -65,10 +66,16 @@ object WallpaperRenderer {
     fun decodeForCanvas(path: String, outW: Int, outH: Int): Bitmap {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(path, bounds)
-        val maxTarget = max(outW, outH)
-        val origMin = min(bounds.outWidth, bounds.outHeight).coerceAtLeast(1)
+        val origW = bounds.outWidth.coerceAtLeast(1)
+        val origH = bounds.outHeight.coerceAtLeast(1)
+        val maxTarget = max(outW, outH).coerceAtLeast(1)
+        val origMin = min(origW, origH)
+        val maxPixels = max(16_000_000L, maxTarget.toLong() * maxTarget.toLong() * 2L)
         var sample = 1
         while (origMin / (sample * 2) >= maxTarget) sample *= 2
+        while ((origW / sample).toLong() * (origH / sample).toLong() > maxPixels && sample < 1024) {
+            sample *= 2
+        }
         val opts = BitmapFactory.Options().apply {
             inSampleSize = sample
             inPreferredConfig = Bitmap.Config.ARGB_8888
@@ -206,10 +213,15 @@ object WallpaperRenderer {
         val tmp = File(outFile.parentFile, "${outFile.name}.tmp")
         try {
             FileOutputStream(tmp).use { out ->
-                rendered.compress(Bitmap.CompressFormat.JPEG, 96, out)
+                if (!rendered.compress(Bitmap.CompressFormat.JPEG, 96, out)) {
+                    throw IOException("Failed to compress bitmap to ${tmp.name}")
+                }
+                out.flush()
+                out.fd.sync()
             }
-            if (outFile.exists()) outFile.delete()
-            tmp.renameTo(outFile)
+            if (!tmp.renameTo(outFile)) {
+                throw IOException("Failed to rename ${tmp.name} to ${outFile.name}")
+            }
         } finally {
             rendered.recycle()
             if (tmp.exists()) tmp.delete()

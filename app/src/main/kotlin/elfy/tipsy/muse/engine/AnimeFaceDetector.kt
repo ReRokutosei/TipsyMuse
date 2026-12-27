@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.util.Log
 import android.util.Xml
+import elfy.tipsy.muse.BuildConfig
 import org.xmlpull.v1.XmlPullParser
 import kotlin.math.abs
 import kotlin.math.exp
@@ -69,7 +70,9 @@ object AnimeFaceDetector {
                 }
             } catch (t: Throwable) {
                 loadFailed = true
-                Log.w(TAG, "Failed to load anime face cascade", t)
+                if (BuildConfig.DEBUG) {
+                    Log.w(TAG, "Failed to load anime face cascade", t)
+                }
                 null
             }
         }
@@ -350,7 +353,9 @@ object AnimeFaceDetector {
 
             clusterAndFilter(rawHits, minNeighbors)
         } catch (t: Throwable) {
-            Log.w(TAG, "Anime face detection failed", t)
+            if (BuildConfig.DEBUG) {
+                Log.w(TAG, "Anime face detection failed", t)
+            }
             emptyList()
         }
     }

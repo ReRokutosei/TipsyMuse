@@ -132,6 +132,8 @@
     <string name="editor_save">Save</string>
     <string name="editor_saving">Rendering</string>
     <string name="editor_saved">Saved</string>
+    <string name="editor_save_failed">Failed to save</string>
+    <string name="editor_load_failed">Failed to load image</string>
     <string name="editor_applied">Applied to %1$s</string>
     <string name="editor_apply_failed">Failed to apply</string>
     <string name="editor_clock_date">Sun, Dec 20</string>

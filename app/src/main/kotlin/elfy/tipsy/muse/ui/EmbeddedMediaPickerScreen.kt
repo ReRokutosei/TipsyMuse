@@ -944,7 +944,7 @@ private fun MiuixMediaGrid(
             groups.forEach { group ->
                 if (group.key != MediaGroupKey.All) {
                     item(
-                        key = "header_${group.key.hashCode()}",
+                        key = "header_${group.key}",
                         span = { GridItemSpan(maxLineSpan) },
                         contentType = "header"
                     ) {

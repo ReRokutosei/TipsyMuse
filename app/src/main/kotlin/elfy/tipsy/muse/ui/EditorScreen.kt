@@ -1,6 +1,7 @@
 package elfy.tipsy.muse.ui
 
 import android.graphics.Bitmap
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -57,6 +58,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import elfy.tipsy.muse.BuildConfig
 import elfy.tipsy.muse.R
 import elfy.tipsy.muse.engine.SmartFramingEngine
 import elfy.tipsy.muse.engine.WallpaperRenderer
@@ -65,6 +67,7 @@ import elfy.tipsy.muse.model.FitMode
 import elfy.tipsy.muse.model.ImportFitPolicy
 import elfy.tipsy.muse.model.RotationTarget
 import elfy.tipsy.muse.model.WallRecipe
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -125,21 +128,30 @@ fun EditorScreen(
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
 
+    var loadError by remember(initialRecipe.id) { mutableStateOf<String?>(null) }
+    val loadFailedText = stringResource(R.string.editor_load_failed)
     LaunchedEffect(initialRecipe.originalPath) {
-        val decoded = withContext(Dispatchers.IO) {
-            WallpaperRenderer.decodeThumbnail(initialRecipe.originalPath, maxEdge = 640)
+        loadError = null
+        try {
+            val decoded = withContext(Dispatchers.IO) {
+                WallpaperRenderer.decodeThumbnail(initialRecipe.originalPath, maxEdge = 640)
+            }
+            baseThumb = decoded
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            if (BuildConfig.DEBUG) {
+                Log.w("TipsyMuse", "Failed to load editor thumbnail: ${initialRecipe.originalPath}", t)
+            }
+            loadError = loadFailedText
         }
-        baseThumb = decoded
     }
     DisposableEffect(initialRecipe.id) {
         onDispose {
-            val base = baseThumb
-            val cur = sourceThumb
-            if (cur != null && cur !== base) cur.recycle()
-            base?.recycle()
             baseThumb = null
             sourceThumb = null
             sourceImageBitmap = null
+            previewBitmap = null
         }
     }
     LaunchedEffect(baseThumb, draft.rotationDegrees) {
@@ -423,10 +435,11 @@ fun EditorScreen(
                             }
                         }
                     }
-                    if (statusMessage != null) {
+                    val effectiveStatus = statusMessage ?: loadError
+                    if (effectiveStatus != null) {
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = statusMessage,
+                            text = effectiveStatus,
                             style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.primary,
                         )

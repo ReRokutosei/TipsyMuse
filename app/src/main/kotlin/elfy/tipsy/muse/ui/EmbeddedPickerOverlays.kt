@@ -853,10 +853,13 @@ private fun MiuixZoomablePage(
     var scale by remember(media.id) { mutableFloatStateOf(1f) }
     var offset by remember(media.id) { mutableStateOf(Offset.Zero) }
 
-    if (!isActivePage && scale != 1f) {
-        scale = 1f
-        offset = Offset.Zero
-        onZoomChanged(false)
+    val currentOnZoomChanged by rememberUpdatedState(onZoomChanged)
+    LaunchedEffect(isActivePage) {
+        if (!isActivePage && scale != 1f) {
+            scale = 1f
+            offset = Offset.Zero
+            currentOnZoomChanged(false)
+        }
     }
 
     val transformableState = rememberTransformableState { _, zoomChange, panChange, _ ->

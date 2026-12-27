@@ -15,7 +15,7 @@ import java.util.UUID
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-class UnsupportedImageException(message: String) : IllegalArgumentException(message)
+class UnsupportedImageException(message: String, cause: Throwable? = null) : IllegalArgumentException(message, cause)
 
 object ImageStore {
     val STATIC_IMAGE_MIME_TYPES: Set<String> = setOf(
@@ -171,15 +171,22 @@ object ImageStore {
             originalFile.delete()
             throw UnsupportedImageException("Unreadable image bounds: $displayName")
         }
-        val rot = WallpaperRenderer.decodeThumbnail(originalFile.absolutePath, maxEdge = 32)
-        val swapped = (bounds.outWidth > bounds.outHeight) != (rot.width > rot.height)
-        val srcW = if (swapped) bounds.outHeight else bounds.outWidth
-        val srcH = if (swapped) bounds.outWidth else bounds.outHeight
-        rot.recycle()
-
-        val rotationDegrees = resolveAutoRotationDegrees(srcW, srcH, settings)
         val renderedFile = File(renderedDir(context, baseDir), "$id.jpg")
         try {
+            val rot = try {
+                WallpaperRenderer.decodeThumbnail(originalFile.absolutePath, maxEdge = 32)
+            } catch (e: Exception) {
+                throw UnsupportedImageException("Failed to decode image: $displayName", e)
+            }
+            val swapped = try {
+                (bounds.outWidth > bounds.outHeight) != (rot.width > rot.height)
+            } finally {
+                rot.recycle()
+            }
+            val srcW = if (swapped) bounds.outHeight else bounds.outWidth
+            val srcH = if (swapped) bounds.outWidth else bounds.outHeight
+            val rotationDegrees = resolveAutoRotationDegrees(srcW, srcH, settings)
+
             val (colors, framing) = analyzeWithOptionalFaceDetection(
                 context = context,
                 originalPath = originalFile.absolutePath,
