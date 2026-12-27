@@ -33,3 +33,6 @@ jobs:
 
       - name: Build debug APK
         run: bash ./gradlew :app:assembleDebug
+
+      - name: Build unsigned release APK
+        run: bash ./gradlew :app:assembleRelease
