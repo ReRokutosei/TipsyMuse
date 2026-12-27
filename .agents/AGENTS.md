@@ -18,7 +18,7 @@ Lightweight personal Android wallpaper adapter and rotation app for Xiaomi Hyper
   ```bash
   adb install -r app/build/outputs/apk/debug/app-debug.apk
   ```
-- **Device baseline verified**: Xiaomi 17 (`25113PN0EC`), `1220×2656`, density `520`, HyperOS `OS4.0.8.0.XPCCNXM`.
+- **Baseline display profile**: `1220×2656`, density `520`, HyperOS 4.0+.
 
 ## Architecture
 
