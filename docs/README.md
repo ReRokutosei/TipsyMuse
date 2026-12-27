@@ -35,3 +35,46 @@ Requires Android SDK 37.2 and JDK 25. Dependencies resolve from Maven Central (`
 ./gradlew :app:assembleRelease --offline
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
+
+## Debug Demo Mode
+
+Debug builds include an isolated demo mode backed by `cacheDir/demo_mode/` (it never modifies `filesDir/library.json` or `filesDir/settings.json`). Assets are processed through the real `ImageStore` / `SmartFramingEngine` / `WallpaperRenderer` pipeline once and cached across launches.
+
+```bash
+# Default scene: waterfall library
+adb shell am start -n elfy.tipsy.muse/.MainActivity --ez demo true
+
+# Open a specific scene: library | carousel | rotation | editor | settings
+adb shell am start -n elfy.tipsy.muse/.MainActivity --ez demo true --es demo_scene carousel
+```
+
+> `.LauncherOriginAbyss` can also be used on day 1 before daily launcher icon rotation switches aliases; `.MainActivity` is always enabled and exported.
+
+> Demo images under `app/src/debug/assets/demo/` (excluded from release APKs and the Apache-2.0 license) are official *Honkai Impact 3rd* wallpapers — Captains can obtain the originals in the MiYouShe app (`工具箱 → 游戏壁纸`). © 米哈游版权所有。《崩坏3》素材的权利归米哈游所有，其他内容的相关权利、利益均归各自所有者享有。
+
+## Screenshots
+
+### 中文
+
+<div align="center">
+  <img src="images/zh_library.webp" alt="图库（瀑布流）" width="24%">
+  <img src="images/zh_carousel.webp" alt="图库（轮播）" width="24%">
+  <img src="images/zh_editor.webp" alt="适配预览编辑器" width="24%">
+  <img src="images/zh_rotation.webp" alt="轮换设置" width="24%">
+</div>
+
+### English
+
+<div align="center">
+  <img src="images/en_library.webp" alt="Library (Waterfall)" width="24%">
+  <img src="images/en_carousel.webp" alt="Library (Carousel)" width="24%">
+  <img src="images/en_editor.webp" alt="Preview Editor" width="24%">
+  <img src="images/en_rotation.webp" alt="Rotation Settings" width="24%">
+</div>
+
+## License
+
+- Source code: [Apache License 2.0](../LICENSE) (see also [NOTICE](../NOTICE) for `:t8rin:embedded-picker-core` and `lbpcascade_animeface.xml`).
+- Launcher and notification icon assets: **excluded** from the Apache-2.0 License. This is a personal, non-commercial project not affiliated with miHoYo / HoYoverse.
+  > © 米哈游版权所有。《崩坏3》素材的权利归米哈游所有，其他内容的相关权利、利益均归各自所有者享有。
+  See [ASSETS_LICENSE.md](../ASSETS_LICENSE.md) for full details and restrictions.
