@@ -192,7 +192,7 @@
 
     <!-- About -->
     <string name="app_icon_about_title">About App Icons</string>
-    <string name="app_icon_about_body">This app is a personal, non-commercial project and is not affiliated with miHoYo / HoYoverse.\n\nThese non-commercial fan-made launcher and notification icons are adapted from the emblem and color palettes of Elysia (Herrscher of Human: Ego) from Honkai Impact 3rd. All character rights, designs, and related intellectual property belong to miHoYo / HoYoverse.\n\nThese icons are for display within this project only, excluded from any source code license, and must not be extracted, used commercially, or redistributed.</string>
+    <string name="app_icon_about_body">This app is a personal, non-commercial project and is not affiliated with, endorsed by, or sponsored by miHoYo / HoYoverse.\n\n© miHoYo. All rights reserved. All rights to Honkai Impact 3rd materials belong to miHoYo, and all other rights and interests belong to their respective owners.\n\nThese non-commercial fan-made launcher and notification icons are adapted from the emblem and color palettes of Elysia (Herrscher of Human: Ego) from Honkai Impact 3rd. They are excluded from the repository\'s open-source code license and must not be used commercially, registered as trademarks, or redistributed separately.</string>
 
     <!-- Notification -->
     <string name="notif_channel_name">Wallpaper rotation</string>

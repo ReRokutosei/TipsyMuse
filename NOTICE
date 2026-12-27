@@ -1,0 +1,16 @@
+Tipsy Muse
+Copyright 2026 ReRokutosei
+
+Bundled third-party components:
+- t8rin/embedded-picker-core (derived from ImageToolbox by T8RIN / Malik Mukhametzyanov)
+  License: Apache License 2.0 (see t8rin/embedded-picker-core/NOTICE.md)
+- app/src/main/assets/models/lbpcascade_animeface.xml (lbpcascade_animeface)
+  License: MIT License
+
+Key open-source dependencies:
+- Miuix (https://github.com/compose-miuix-ui/miuix) — Apache License 2.0
+- kotlinx.serialization / kotlinx.coroutines — Apache License 2.0
+- AndroidX / Jetpack Compose — Apache License 2.0
+
+Launcher and notification icon assets are excluded from the Apache-2.0 License;
+see ASSETS_LICENSE.md.
