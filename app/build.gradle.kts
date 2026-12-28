@@ -74,6 +74,10 @@ android {
             languageVersion.set(JavaLanguageVersion.of(25))
         }
     }
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 dependencies {
@@ -94,4 +98,6 @@ dependencies {
     implementation(libs.miuix.preference)
     implementation(libs.miuix.glass)
     implementation(libs.miuix.icons.symbol)
+
+    testImplementation(libs.junit)
 }
