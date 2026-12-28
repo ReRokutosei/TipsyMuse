@@ -13,17 +13,15 @@ import kotlin.random.Random
  */
 object LauncherIconRotator {
     private val ALIAS_CLASSES = listOf(
+        "elfy.tipsy.muse.LauncherEgoPearl",
         "elfy.tipsy.muse.LauncherOriginAbyss",
-        "elfy.tipsy.muse.LauncherIrisDusk",
         "elfy.tipsy.muse.LauncherSakuraMist",
         "elfy.tipsy.muse.LauncherGlacierRipple",
         "elfy.tipsy.muse.LauncherCrystalBloom",
-        "elfy.tipsy.muse.LauncherEgoPearl",
-        "elfy.tipsy.muse.LauncherObsidianPrism",
         "elfy.tipsy.muse.LauncherDuskChampagne",
     )
 
-    private const val DEFAULT_ALIAS = "elfy.tipsy.muse.LauncherOriginAbyss"
+    private const val DEFAULT_ALIAS = "elfy.tipsy.muse.LauncherEgoPearl"
     private const val PREFS_NAME = "launcher_icon"
     private const val KEY_LAST_DAY = "last_rotated_day"
 
@@ -34,7 +32,7 @@ object LauncherIconRotator {
         val lastDay = prefs.getString(KEY_LAST_DAY, null)
 
         if (lastDay == null) {
-            // Keep the default Origin Abyss icon on the first day.
+            // Keep the default Ego Pearl icon on the first day.
             prefs.edit().putString(KEY_LAST_DAY, today).apply()
             return
         }

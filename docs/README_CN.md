@@ -2,7 +2,7 @@
 
 # 微醺缪斯
 
-轻量级 Android 壁纸智能适配与全分辨率轮换工具，基于原生 `miuix` 界面构建。
+轻量级 Android 壁纸适配和全分辨率轮换工具，基于原生 Miuix 界面构建。
 
 <p>
   <img alt="Release" src="https://img.shields.io/github/v/release/ReRokutosei/TipsyMuse?style=for-the-badge" />
@@ -15,60 +15,44 @@
 
 </div>
 
-## 为什么做这个
+## 概述
 
-在小米 HyperOS 上，系统壁纸轮播会对本地图片进行较激进的居中裁切，并将自定义壁纸压低至 1920px 高度（在 `1220×2656` 屏幕上仅 `881×1918`）。微醺缪斯直接使用标准 `WallpaperManager.setBitmap` 与动态 `WindowManager.maximumWindowMetrics.bounds` 输出全分辨率壁纸，同时提供动漫人脸优先构图、克制的低饱和背景填充以及桌面/锁屏独立轮换。
+在小米 HyperOS 上，系统壁纸轮播会对本地图片进行激进的居中裁切，并将自定义壁纸压缩至 1920px 高度。微醺缪斯直接按当前屏幕实际分辨率输出壁纸，结合动漫人脸优先构图、低饱和背景填充和桌面锁屏独立轮换，保证构图完整且画面清晰。
 
 ## 界面预览
 
 <div align="center">
-  <img src="images/zh_library.webp" alt="图库（瀑布流）" width="24%">
-  <img src="images/zh_carousel.webp" alt="图库（轮播）" width="24%">
+  <img src="images/zh_library.webp" alt="图库瀑布流" width="24%">
+  <img src="images/zh_carousel.webp" alt="图库轮播" width="24%">
   <img src="images/zh_editor.webp" alt="适配预览编辑器" width="24%">
   <img src="images/zh_rotation.webp" alt="轮换设置" width="24%">
 </div>
 
-## 主要功能
+## 功能
 
-- **动漫人脸检测与智能构图**：内置 MIT 协议的 `lbpcascade_animeface.xml`（242 KB）纯 Kotlin LBP 检测器，零原生库依赖。仅在导入和重新适配时本地运行；优先保留人脸、头发与肩部，未识别到时回退至边缘/饱和度启发式算法。
-- **克制的背景填充**：
-  - **渐变**（默认）：采样上下边缘并降低饱和度生成双色纵向渐变，带抖动防断层与柔和暗角。
-  - **纯色**：低饱和边框主色调。
-  - **模糊**：StackBlur 代理模糊背景与柔化遮罩。
-- **黑白灰 Monochrome 主题与液态玻璃界面**：自动跟随系统深浅色，采用 `miuix-glass` 顶栏/底栏、菜单与弹窗，全胶囊按钮与适配大字体的 4 级字号体系。
-- **双视图图库与多选管理**：**图库 / 轮换**双标签布局，支持三列瀑布流与横向轮播卡片切换；长按进入多选。
-- **可切换的静态图选择器**：仅接收静态格式（`jpg / jpeg`、`png`、`webp`、`heic / heif`、`avif`、`bmp`）。默认使用零权限系统 Photo Picker，可在设置中切换为基于 `:t8rin:embedded-picker-core` 的内置 `miuix` 选择器。
-- **直拖预览编辑器**：手机比例实时预览与可开关的锁屏时钟参考线；直接拖拽调整裁切或留边纵向偏移，居中吸附震动反馈，双击还原。
-- **全分辨率独立轮换**：原图只读保存、渲染图精确匹配屏幕分辨率。支持桌面与锁屏同步或独立抽取、仅锁屏、仅桌面，以及多档间隔（`5 分钟 / 15 分钟 / 30 分钟 / 1 小时 / 3 小时 / 1 天 / 熄屏时 / 解锁时`）。
-- **每日随机轮换启动器图标**：8 套 Adaptive Icon 配色，首日默认 **Origin Abyss**，之后按日自动轮换。
-- **中英文双语与调试日志**：日志与查看器仅在 `BuildConfig.DEBUG` 下启用。
+- **动漫人脸检测、智能构图**：内置纯 Kotlin 实现的动漫人脸检测器，零原生库依赖，仅在导入和重新适配时本地运行。构图优先保留人脸、头发和肩部，未检测到人脸时自动回退至边缘和饱和度启发式算法。
+- **克制的背景填充**：提供渐变、纯色和模糊三种留边填充模式。默认渐变采样上下边缘并降低饱和度，附带防断层抖动和柔和暗角；纯色提取边框主色调；模糊采用 StackBlur 柔化背景。
+- **Monochrome 主题、液态玻璃界面**：自动跟随系统深浅色，顶栏、底栏、菜单和弹窗均采用液态玻璃材质，搭配胶囊按钮和大字体友好的排版层级。
+- **双视图图库、多选管理**：支持三列瀑布流和横向轮播卡片两种视图切换，长按进入多选模式。
+- **可切换的静态图选择器**：仅接收常见静态图片格式。默认使用零权限系统 Photo Picker，也可在设置中切换为内置的 Miuix 选择器。
+- **直拖预览编辑器**：按手机屏幕比例实时预览，可开启锁屏时钟参考线；直接上下拖拽调整裁切或留边偏移，居中时触发震动吸附，双击还原。
+- **全分辨率独立轮换**：原图只读保存，渲染图精确匹配屏幕分辨率。支持桌面和锁屏同步或独立抽取、仅锁屏、仅桌面，支持按分钟、小时、天以及熄屏或解锁触发切换。
+- **每日轮换启动器图标**：内置 8 套 Adaptive Icon 配色，首日默认 Origin Abyss，之后按日自动轮换。
+- **中英文双语**：内置简体中文和英文界面，调试日志和查看器仅在 Debug 构建中开启。
 
-## 调试演示模式
+## 从源码构建
 
-Debug 构建内置完全隔离的演示模式（位于 `app/src/debug/`，不进入 Release 包），演示数据存储在 `cacheDir/demo_mode/`，不会改动你的真实壁纸库或设置：
+构建需要 JDK 25、Android SDK 37.2、Gradle Wrapper，Miuix 依赖从 Maven Central 解析。
 
 ```bash
-adb shell am start -n elfy.tipsy.muse/.MainActivity --ez demo true --es demo_scene library
-# 可选场景：library | carousel | rotation | editor | settings
-```
-
-演示模式与截图所用示例图（位于 `app/src/debug/assets/demo/`，不包含在 Release 包与 Apache-2.0 许可内）取自米游社官方公开壁纸《崩坏3》（舰长可在米游社 App 内前往【工具箱】-【游戏壁纸】获取原图）。
-
-## 构建
-
-需要 Android SDK 37.2 与 JDK 25，依赖均从 Maven Central 解析（`top.yukonga.miuix.kmp:*:0.9.5-rc06`）。`:t8rin:embedded-picker-core` 以 Apache-2.0 随仓库内置。
-
-```bash
-# Debug（仅 ARM64，开启调试日志）
 ./gradlew :app:assembleDebug
-
-# Release（仅 ARM64，R8 压缩且保留 -dontobfuscate，需配置被忽略的 keystore.properties）
 ./gradlew :app:assembleRelease
 ```
 
-## 许可证
+Release 构建启用 R8 代码和资源压缩并保留 `-dontobfuscate`，本地签名读取未跟踪的 `keystore.properties`。
 
-- 源代码：**Apache License 2.0**（另见 [NOTICE](../NOTICE) 中关于 `:t8rin:embedded-picker-core` 与 `lbpcascade_animeface.xml` 的说明）。
-- 启动器/通知图标及调试示例壁纸：**不包含**在 Apache-2.0 开源许可范围内。本项目为个人非商业项目，与米哈游（miHoYo / HoYoverse）无任何官方关联。
+## 许可证和版权声明
+
+- **源代码**：采用 [Apache License 2.0](../LICENSE) 开源，另见 [NOTICE](../NOTICE) 中关于 `embedded-picker-core` 和 `lbpcascade_animeface.xml` 的说明。
+- **图标、示例壁纸**：启动器图标、通知图标和截图示例壁纸均不包含在 Apache 2.0 许可范围内。示例壁纸取自《崩坏3》官方公开壁纸，可前往米游社 App「工具箱」中的「游戏壁纸」获取原图，仅存放于调试目录，不进入正式安装包。本项目为个人非商业项目，与米哈游无任何官方关联，详见 [ASSETS_LICENSE.md](../ASSETS_LICENSE.md)。
   > © 米哈游版权所有。《崩坏3》素材的权利归米哈游所有，其他内容的相关权利、利益均归各自所有者享有。
-  详见 [ASSETS_LICENSE.md](../ASSETS_LICENSE.md)。
