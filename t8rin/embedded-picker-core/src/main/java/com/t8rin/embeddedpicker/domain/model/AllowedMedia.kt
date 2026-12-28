@@ -1,12 +1,7 @@
 package com.t8rin.embeddedpicker.domain.model
 
-import java.io.Serializable
-
-sealed class AllowedMedia : Serializable {
+sealed class AllowedMedia {
     data class Photos(
-        val ext: String? = null,
         val mimeTypes: Set<String> = emptySet(),
     ) : AllowedMedia()
-    data object Videos : AllowedMedia()
-    data object Both : AllowedMedia()
 }

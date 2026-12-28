@@ -14,7 +14,6 @@ android {
 
     defaultConfig {
         minSdk = 34
-        consumerProguardFiles("consumer-rules.pro")
     }
 
     compileOptions {
@@ -31,6 +30,5 @@ kotlin {
 
 dependencies {
     implementation(libs.androidx.core.ktx)
-    implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)
 }

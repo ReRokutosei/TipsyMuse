@@ -9,10 +9,8 @@
 -keep public class elfy.tipsy.muse.rotation.BootReceiver { *; }
 -keep public class elfy.tipsy.muse.rotation.RotationJobService { *; }
 -keep public class elfy.tipsy.muse.rotation.ScreenEventService { *; }
--keep public class elfy.tipsy.muse.ui.LauncherIconRotator { *; }
 
 # Keep kotlinx.serialization models and generated serializers.
--keepattributes *Annotation*, InnerClasses
 -dontnote kotlinx.serialization.AnnotationsKt
 -keepclassmembers class elfy.tipsy.muse.model.** {
     *** Companion;

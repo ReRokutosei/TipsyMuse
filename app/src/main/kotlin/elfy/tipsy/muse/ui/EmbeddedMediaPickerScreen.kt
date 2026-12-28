@@ -726,8 +726,6 @@ private fun MiuixAlbumRow(
                     id = Album.ALL_ID,
                     label = "",
                     uri = "",
-                    pathToThumbnail = "",
-                    relativePath = "",
                     timestamp = 0L,
                     count = 0L
                 )

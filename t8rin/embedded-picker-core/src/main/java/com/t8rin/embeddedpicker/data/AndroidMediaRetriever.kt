@@ -11,7 +11,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
-import com.t8rin.embeddedpicker.domain.MediaRetriever
 import com.t8rin.embeddedpicker.domain.model.Album
 import com.t8rin.embeddedpicker.domain.model.AllowedMedia
 import com.t8rin.embeddedpicker.domain.model.Media
@@ -27,13 +26,13 @@ import kotlinx.coroutines.flow.flowOn
 
 class AndroidMediaRetriever(
     context: Context
-) : MediaRetriever {
+) {
 
     private val appContext: Context = context.applicationContext
     private val resolver: ContentResolver = appContext.contentResolver
 
     @OptIn(FlowPreview::class)
-    override fun observeMediaChanges(): Flow<Unit> = callbackFlow {
+    fun observeMediaChanges(): Flow<Unit> = callbackFlow {
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
                 trySend(Unit)
@@ -55,7 +54,7 @@ class AndroidMediaRetriever(
         .conflate()
         .debounce(OBSERVER_DEBOUNCE_MS)
 
-    override fun getAlbums(allowedMedia: AllowedMedia): Flow<List<Album>> = flow {
+    fun getAlbums(allowedMedia: AllowedMedia = AllowedMedia.Photos()): Flow<List<Album>> = flow {
         val albumsById = LinkedHashMap<Long, Album>()
         val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
 
@@ -102,7 +101,6 @@ class AndroidMediaRetriever(
                         ?.substringAfterLast('/')
                         ?.takeIf { it.isNotBlank() }
                     ?: Build.MODEL
-                val relativePath = cursor.getOptionalString(relativePathCol).orEmpty()
                 val dateModified = cursor.getOptionalLong(dateModifiedCol) ?: 0L
                 val uri = ContentUris.withAppendedId(collection, id).toString()
 
@@ -112,8 +110,6 @@ class AndroidMediaRetriever(
                         id = bucketId,
                         label = bucketName,
                         uri = uri,
-                        pathToThumbnail = "",
-                        relativePath = relativePath,
                         timestamp = dateModified,
                         count = 1L
                     )
@@ -138,7 +134,7 @@ class AndroidMediaRetriever(
         .flowOn(Dispatchers.IO)
         .conflate()
 
-    override fun getMedia(albumId: Long, allowedMedia: AllowedMedia): Flow<List<Media>> = flow {
+    fun getMedia(albumId: Long, allowedMedia: AllowedMedia): Flow<List<Media>> = flow {
         val mediaItems = mutableListOf<Media>()
         val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
 
@@ -151,8 +147,7 @@ class AndroidMediaRetriever(
             MediaStore.Images.Media.DATE_MODIFIED,
             MediaStore.Images.Media.DATE_TAKEN,
             MediaStore.Images.Media.WIDTH,
-            MediaStore.Images.Media.HEIGHT,
-            MediaStore.Images.Media.BUCKET_ID
+            MediaStore.Images.Media.HEIGHT
         )
 
         val selectionParts = mutableListOf<String>()
@@ -179,8 +174,6 @@ class AndroidMediaRetriever(
             )
         }
 
-        val requiredExt = (allowedMedia as? AllowedMedia.Photos)?.ext?.lowercase()
-
         resolver.query(collection, projection, bundle, null)?.use { cursor ->
             val idCol = cursor.getColumnIndex(MediaStore.Images.Media._ID)
             val nameCol = cursor.getColumnIndex(MediaStore.Images.Media.DISPLAY_NAME)
@@ -191,7 +184,6 @@ class AndroidMediaRetriever(
             val dateTakenCol = cursor.getColumnIndex(MediaStore.Images.Media.DATE_TAKEN)
             val widthCol = cursor.getColumnIndex(MediaStore.Images.Media.WIDTH)
             val heightCol = cursor.getColumnIndex(MediaStore.Images.Media.HEIGHT)
-            val bucketIdCol = cursor.getColumnIndex(MediaStore.Images.Media.BUCKET_ID)
 
             while (cursor.moveToNext()) {
                 val id = cursor.getOptionalLong(idCol) ?: continue
@@ -203,27 +195,22 @@ class AndroidMediaRetriever(
                 val dateTaken = cursor.getOptionalLong(dateTakenCol) ?: 0L
                 val width = cursor.getOptionalInt(widthCol) ?: 0
                 val height = cursor.getOptionalInt(heightCol) ?: 0
-                val bucketId = cursor.getOptionalLong(bucketIdCol) ?: 0L
                 val uri = ContentUris.withAppendedId(collection, id).toString()
 
-                val item = Media(
-                    id = id,
-                    displayName = name,
-                    size = size,
-                    mimeType = mimeType,
-                    dateAdded = dateAdded,
-                    dateModified = dateModified,
-                    uri = uri,
-                    bucketId = bucketId,
-                    dateTaken = dateTaken,
-                    width = width,
-                    height = height
+                mediaItems.add(
+                    Media(
+                        id = id,
+                        displayName = name,
+                        size = size,
+                        mimeType = mimeType,
+                        dateAdded = dateAdded,
+                        dateModified = dateModified,
+                        uri = uri,
+                        dateTaken = dateTaken,
+                        width = width,
+                        height = height
+                    )
                 )
-
-                if (requiredExt != null && !item.fileExtension.equals(requiredExt, ignoreCase = true)) {
-                    continue
-                }
-                mediaItems.add(item)
             }
         }
 
@@ -237,12 +224,12 @@ class AndroidMediaRetriever(
         selectionParts: MutableList<String>,
         selectionArgs: MutableList<String>
     ) {
-        val mimes = (allowedMedia as? AllowedMedia.Photos)
-            ?.mimeTypes
-            ?.map { it.lowercase() }
-            ?.filter { it.isNotBlank() }
-            ?.distinct()
-            .orEmpty()
+        val mimes = when (allowedMedia) {
+            is AllowedMedia.Photos -> allowedMedia.mimeTypes
+        }
+            .map { it.lowercase() }
+            .filter { it.isNotBlank() }
+            .distinct()
         if (mimes.isNotEmpty()) {
             val placeholders = mimes.joinToString(",") { "?" }
             selectionParts.add("LOWER(${MediaStore.Images.Media.MIME_TYPE}) IN ($placeholders)")

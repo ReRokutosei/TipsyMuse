@@ -1,6 +1,5 @@
 package com.t8rin.embeddedpicker.domain.model
 
-import java.io.Serializable
 import java.util.Locale
 import kotlin.math.log10
 import kotlin.math.pow
@@ -13,11 +12,10 @@ data class Media(
     val dateAdded: Long,
     val dateModified: Long,
     val uri: String,
-    val bucketId: Long,
     val dateTaken: Long = 0L,
     val width: Int = 0,
     val height: Int = 0
-) : Serializable {
+) {
 
     val fileExtension: String
         get() {
