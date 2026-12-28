@@ -13,12 +13,16 @@ import elfy.tipsy.muse.model.RotationTarget
 import elfy.tipsy.muse.model.WallRecipe
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
 
 class WallRepositoryTest {
 
@@ -254,5 +258,46 @@ class WallRepositoryTest {
         repo.clearLogs()
         assertTrue(repo.logs.value.isEmpty())
         assertFalse(File(baseDir, "events.log").exists())
+    }
+
+    @Test
+    fun createIsolatedSharesPathLockAcrossSameCanonicalDirAndIsolatesOtherDirs() {
+        val baseDir = tempFolder.newFolder("shared-lock-a")
+        val aliasDir = File(baseDir, ".")
+        val otherDir = tempFolder.newFolder("shared-lock-b")
+        val context = createFakeContext(baseDir)
+
+        val repoA = WallRepository.createIsolated(context, baseDir)
+        val repoB = WallRepository.createIsolated(context, aliasDir)
+        val repoOther = WallRepository.createIsolated(createFakeContext(otherDir), otherDir)
+
+        assertNotSame(repoA, repoB)
+        assertSame(repoA.ioLock, repoB.ioLock)
+        assertNotSame(repoA.ioLock, repoOther.ioLock)
+
+        val errors = Collections.synchronizedList(mutableListOf<Throwable>())
+        val startGate = CountDownLatch(1)
+        val threads = listOf(repoA, repoB).mapIndexed { workerIdx, repo ->
+            Thread {
+                try {
+                    startGate.await()
+                    repeat(20) { i ->
+                        repo.addWall(createRecipe("w_${workerIdx}_$i", baseDir))
+                    }
+                } catch (t: Throwable) {
+                    errors.add(t)
+                }
+            }
+        }
+        threads.forEach { it.start() }
+        startGate.countDown()
+        threads.forEach { it.join() }
+
+        assertTrue("Unexpected concurrent write errors: $errors", errors.isEmpty())
+        assertTrue(baseDir.listFiles().orEmpty().none { it.name.endsWith(".tmp") })
+
+        val reloaded = WallRepository.createIsolated(context, baseDir)
+        assertTrue(reloaded.walls.value.isNotEmpty())
+        assertTrue(repoOther.walls.value.isEmpty())
     }
 }

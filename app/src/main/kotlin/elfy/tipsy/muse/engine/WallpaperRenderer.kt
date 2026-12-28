@@ -48,7 +48,7 @@ object WallpaperRenderer {
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
         val decoded = BitmapFactory.decodeFile(path, opts)
-            ?: error("无法解码图片: $path")
+            ?: error("Decode failed: ${File(path).name}")
         val rotated = applyExifRotation(path, decoded)
         if (rotated !== decoded) decoded.recycle()
         val scale = maxEdge.toFloat() / max(rotated.width, rotated.height).coerceAtLeast(1)
@@ -81,7 +81,7 @@ object WallpaperRenderer {
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
         val decoded = BitmapFactory.decodeFile(path, opts)
-            ?: error("无法解码图片: $path")
+            ?: error("Decode failed: ${File(path).name}")
         val rotated = applyExifRotation(path, decoded)
         if (rotated !== decoded) decoded.recycle()
         return rotated

@@ -16,6 +16,7 @@ import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 class WallRepository private constructor(
     private val appContext: Context,
@@ -26,7 +27,7 @@ class WallRepository private constructor(
         encodeDefaults = true
         prettyPrint = false
     }
-    private val ioLock = Any()
+    internal val ioLock: Any = lockFor(baseDir)
     private val logFormatter = SimpleDateFormat("MM-dd HH:mm:ss", Locale.US)
 
     private val libraryFile = File(baseDir, "library.json")
@@ -167,6 +168,12 @@ class WallRepository private constructor(
     companion object {
         @Volatile
         private var instance: WallRepository? = null
+        private val dirLocks = ConcurrentHashMap<String, Any>()
+
+        internal fun lockFor(baseDir: File): Any {
+            val key = runCatching { baseDir.canonicalFile.path }.getOrElse { baseDir.absoluteFile.path }
+            return dirLocks.computeIfAbsent(key) { Any() }
+        }
 
         fun get(context: Context): WallRepository {
             return instance ?: synchronized(this) {

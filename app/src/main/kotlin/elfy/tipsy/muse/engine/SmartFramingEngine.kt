@@ -59,11 +59,13 @@ object SmartFramingEngine {
             }
             var windowSum = 0f
             for (x in 0 until cropW) windowSum += colEnergy[x]
-            var bestScore = windowSum
+            var bestScore = Float.NEGATIVE_INFINITY
             var bestLeft = 0
             val maxLeft = w - cropW
-            for (left in 1..maxLeft) {
-                windowSum += colEnergy[left + cropW - 1] - colEnergy[left - 1]
+            for (left in 0..maxLeft) {
+                if (left > 0) {
+                    windowSum += colEnergy[left + cropW - 1] - colEnergy[left - 1]
+                }
                 val centerBias = 1f - 0.05f * abs((left.toFloat() / max(1, maxLeft)) - 0.5f) * 2f
                 val scored = windowSum * centerBias
                 if (scored > bestScore) {
@@ -89,11 +91,13 @@ object SmartFramingEngine {
             }
             var windowSum = 0f
             for (y in 0 until cropH) windowSum += rowEnergy[y]
-            var bestScore = windowSum
+            var bestScore = Float.NEGATIVE_INFINITY
             var bestTop = 0
             val maxTop = h - cropH
-            for (top in 1..maxTop) {
-                windowSum += rowEnergy[top + cropH - 1] - rowEnergy[top - 1]
+            for (top in 0..maxTop) {
+                if (top > 0) {
+                    windowSum += rowEnergy[top + cropH - 1] - rowEnergy[top - 1]
+                }
                 val normTop = top.toFloat() / max(1, maxTop)
                 val upperBias = 1f - 0.08f * abs(normTop - 0.35f)
                 val scored = windowSum * upperBias
