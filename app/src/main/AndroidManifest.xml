@@ -41,34 +41,6 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherOriginAbyss"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_origin_abyss"
-            android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher_origin_abyss"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".LauncherSakuraMist"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_sakura_mist"
-            android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher_sakura_mist"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
             android:name=".LauncherGlacierRipple"
             android:enabled="false"
             android:exported="true"
@@ -89,20 +61,6 @@
             android:icon="@mipmap/ic_launcher_crystal_bloom"
             android:label="@string/app_name"
             android:roundIcon="@mipmap/ic_launcher_crystal_bloom"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".LauncherDuskChampagne"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_dusk_champagne"
-            android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher_dusk_champagne"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

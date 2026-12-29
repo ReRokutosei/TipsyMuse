@@ -14,11 +14,8 @@ import kotlin.random.Random
 object LauncherIconRotator {
     private val ALIAS_CLASSES = listOf(
         "elfy.tipsy.muse.LauncherEgoPearl",
-        "elfy.tipsy.muse.LauncherOriginAbyss",
-        "elfy.tipsy.muse.LauncherSakuraMist",
         "elfy.tipsy.muse.LauncherGlacierRipple",
         "elfy.tipsy.muse.LauncherCrystalBloom",
-        "elfy.tipsy.muse.LauncherDuskChampagne",
     )
 
     private const val DEFAULT_ALIAS = "elfy.tipsy.muse.LauncherEgoPearl"
