@@ -54,5 +54,6 @@ Release 构建启用 R8 代码和资源压缩并保留 `-dontobfuscate`，本地
 ## 许可证和版权声明
 
 - **源代码**：采用 [Apache License 2.0](../LICENSE) 开源，另见 [NOTICE](../NOTICE) 中关于 `embedded-picker-core` 和 `lbpcascade_animeface.xml` 的说明。
+- **依赖**：[Miuix](https://github.com/compose-miuix-ui/miuix)、Kotlin、`kotlinx.coroutines`、`kotlinx.serialization` 和 AndroidX / Jetpack Compose，均采用 Apache License 2.0。
 - **图标、示例壁纸**：启动器图标、通知图标和截图示例壁纸均不包含在 Apache 2.0 许可范围内。示例壁纸取自《崩坏3rd》官方公开壁纸，可前往米游社 App「工具箱」中的「游戏壁纸」获取原图，仅存放于调试目录。本项目为个人非商业项目，与米哈游无任何官方关联，详见 [ASSETS_LICENSE.md](../ASSETS_LICENSE.md)。
   > © 米哈游版权所有。《崩坏3rd》素材的权利归米哈游所有，其他内容的相关权利、利益均归各自所有者享有。

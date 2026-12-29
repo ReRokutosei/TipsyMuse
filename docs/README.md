@@ -54,5 +54,6 @@ Release builds enable R8 code and resource shrinking with `-dontobfuscate`, read
 ## License and Attributions
 
 - **Source Code**: Licensed under [Apache License 2.0](../LICENSE). See [NOTICE](../NOTICE) for `embedded-picker-core` and `lbpcascade_animeface.xml`.
+- **Dependencies**: [Miuix](https://github.com/compose-miuix-ui/miuix), Kotlin, `kotlinx.coroutines`, `kotlinx.serialization`, and AndroidX / Jetpack Compose, all under Apache License 2.0.
 - **Icons and Sample Wallpapers**: Launcher icons, notification icons, and debug sample wallpapers are excluded from the Apache 2.0 license. Sample wallpapers are official *Honkai Impact 3rd* wallpapers available in the MiYouShe app under Toolbox and Game Wallpapers, kept strictly under the debug directory. This is a personal non-commercial project unaffiliated with miHoYo or HoYoverse. See [ASSETS_LICENSE.md](../ASSETS_LICENSE.md) for details.
   > © miHoYo. All rights reserved. All rights to *Honkai Impact 3rd* materials belong to miHoYo, and all other rights and interests belong to their respective owners.
