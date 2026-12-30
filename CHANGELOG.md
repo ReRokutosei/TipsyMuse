@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.0.1](https://github.com/ReRokutosei/TipsyMuse/compare/v1.0.0...v1.0.1) (2026-12-30)
+
+
+### Features
+
+* **import:** deduplicate images across pickers by SHA-256 ([cd8f387](https://github.com/ReRokutosei/TipsyMuse/commit/cd8f38715dad2715deefaf7a4d57d4d0b27e6721))
+
 ## 1.0.0 (2026-12-29)
 
 
