@@ -85,7 +85,7 @@ import top.yukonga.miuix.kmp.glass.GlassPopupVisuals
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
-import top.yukonga.miuix.kmp.icon.symbol.ExpandMore2
+import top.yukonga.miuix.kmp.icon.symbol.UnfoldMore
 import top.yukonga.miuix.kmp.icon.symbol.Help
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
@@ -437,7 +437,7 @@ internal fun WeightedGlassDropdownPreference(
                     )
                 }
                 Icon(
-                    painter = rememberSymbolPainter(MiuixIcons.Symbol.ExpandMore2, weight = SymbolWeights.Demibold),
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.UnfoldMore, weight = SymbolWeights.Demibold),
                     contentDescription = null,
                     tint = actionColor,
                     modifier = Modifier.size(16.dp),

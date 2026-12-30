@@ -129,7 +129,7 @@ import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Back
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Filter
 import top.yukonga.miuix.kmp.icon.symbol.GridView
@@ -528,7 +528,7 @@ fun EmbeddedMediaPickerScreen(
                         size = 42.dp
                     ) {
                         Icon(
-                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Close),
                             contentDescription = stringResource(R.string.picker_clear),
                             tint = MiuixTheme.colorScheme.onSurface,
                             modifier = Modifier.size(18.dp)
@@ -610,7 +610,7 @@ fun EmbeddedMediaPickerScreen(
                                 isSearching = false
                             }) {
                                 Icon(
-                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Close),
                                     contentDescription = stringResource(R.string.action_cancel),
                                     modifier = Modifier.size(18.dp)
                                 )

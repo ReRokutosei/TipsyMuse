@@ -89,8 +89,8 @@ import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.AppSettings
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.SettingsFill
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.GridView
 import top.yukonga.miuix.kmp.icon.symbol.Image
@@ -663,7 +663,7 @@ private fun TipsyMuseRoot(demoRequest: DemoRequest?) {
                             selectedIds = emptySet()
                         }) {
                             Icon(
-                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Close),
                                 contentDescription = stringResource(R.string.action_cancel),
                                 modifier = Modifier.size(22.dp),
                             )
@@ -752,7 +752,7 @@ private fun TipsyMuseRoot(demoRequest: DemoRequest?) {
                                 onClick = { showSettings = true },
                             ) {
                                 Icon(
-                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.AppSettings),
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.SettingsFill),
                                     contentDescription = stringResource(R.string.tab_settings),
                                     modifier = Modifier.size(21.dp),
                                 )
