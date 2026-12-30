@@ -105,7 +105,7 @@ object DemoMode {
                     baseDir = baseDir,
                 ) { target ->
                     context.assets.open("$ASSETS_DIR/$assetName").use { input ->
-                        FileOutputStream(target).use { output -> input.copyTo(output) }
+                        FileOutputStream(target).use { output -> ImageStore.copyAndSha256(input, output) }
                     }
                 }
                 created.add(recipe)

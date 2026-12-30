@@ -22,6 +22,9 @@
     <string name="library_import">导入图片</string>
     <string name="library_stop">停止</string>
     <string name="library_importing">处理中 %1$d / %2$d</string>
+    <plurals name="library_import_duplicates">
+        <item quantity="other">已跳过 %1$d 张重复图片</item>
+    </plurals>
     <string name="library_import_skipped">已跳过 %1$d 张动图或不支持格式</string>
     <string name="library_import_failed">有 %1$d 张处理失败</string>
     <string name="batch_stopped">已停止，已完成 %1$d / %2$d</string>

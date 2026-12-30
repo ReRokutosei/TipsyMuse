@@ -91,6 +91,7 @@ data class WallRecipe(
     val addedAt: Long = System.currentTimeMillis(),
     val lastShownAt: Long = 0L,
     val renderVersion: Int = 1,
+    val contentHash: String? = null,
 )
 
 @Serializable

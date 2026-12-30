@@ -6,12 +6,15 @@ import elfy.tipsy.muse.engine.AnimeFaceDetector
 import elfy.tipsy.muse.engine.ImageStore
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 
 class ModelsAndFramingTest {
 
@@ -228,5 +231,39 @@ class ModelsAndFramingTest {
         assertTrue("Expected left face peak > 0.7, got $leftPeak", leftPeak > 0.7f)
         assertTrue("Expected right face peak > 0.7, got $rightPeak", rightPeak > 0.7f)
         assertTrue("Expected bottom edge much lower than peaks", bottomEdge < 0.05f)
+    }
+
+    @Test
+    fun copyAndSha256CopiesAllBytesAndMatchesKnownDigest() {
+        val payload = "tipsymuse-sha256-check".toByteArray(Charsets.UTF_8)
+        val out = ByteArrayOutputStream()
+        val digest = ImageStore.copyAndSha256(ByteArrayInputStream(payload), out)
+        assertArrayEquals(payload, out.toByteArray())
+        assertEquals("e76b0bbebd067563ebafade3a666aaf900859d49431cabdb6c5468c3cd44f805", digest)
+
+        // Multi-chunk stream (> 16 KiB buffer)
+        val largePayload = ByteArray(40 * 1024) { (it % 251).toByte() }
+        val largeOut = ByteArrayOutputStream()
+        val largeDigest1 = ImageStore.copyAndSha256(ByteArrayInputStream(largePayload), largeOut)
+        val largeDigest2 = ImageStore.copyAndSha256(ByteArrayInputStream(largePayload), ByteArrayOutputStream())
+        assertArrayEquals(largePayload, largeOut.toByteArray())
+        assertEquals(64, largeDigest1.length)
+        assertEquals(largeDigest1, largeDigest2)
+
+        val recipe = WallRecipe(
+            id = "h1",
+            originalPath = "/tmp/o.jpg",
+            renderedPath = "/tmp/r.jpg",
+            displayName = "o.jpg",
+            srcWidth = 100,
+            srcHeight = 200,
+            fitMode = FitMode.SMART_CROP,
+            topColorArgb = 0,
+            bottomColorArgb = 0,
+            solidColorArgb = 0,
+            contentHash = largeDigest1,
+        )
+        val decoded = json.decodeFromString<WallRecipe>(json.encodeToString(recipe))
+        assertEquals(largeDigest1, decoded.contentHash)
     }
 }

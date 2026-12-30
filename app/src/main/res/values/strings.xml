@@ -22,6 +22,10 @@
     <string name="library_import">Import photos</string>
     <string name="library_stop">Stop</string>
     <string name="library_importing">Processing %1$d / %2$d</string>
+    <plurals name="library_import_duplicates">
+        <item quantity="one">Skipped %1$d duplicate item</item>
+        <item quantity="other">Skipped %1$d duplicate items</item>
+    </plurals>
     <string name="library_import_skipped">Skipped %1$d animated or unsupported items</string>
     <string name="library_import_failed">%1$d items failed</string>
     <string name="batch_stopped">Stopped at %1$d / %2$d</string>

@@ -44,6 +44,7 @@ import elfy.tipsy.muse.data.WallRepository
 import elfy.tipsy.muse.demo.DemoMode
 import elfy.tipsy.muse.demo.DemoRequest
 import elfy.tipsy.muse.demo.DemoScene
+import elfy.tipsy.muse.engine.DuplicateImageException
 import elfy.tipsy.muse.engine.ImageStore
 import elfy.tipsy.muse.engine.UnsupportedImageException
 import elfy.tipsy.muse.engine.WallpaperRenderer
@@ -241,8 +242,10 @@ private fun TipsyMuseRoot(demoRequest: DemoRequest?) {
             importJob?.cancel()
             val total = uris.size
             val doneCount = AtomicInteger(0)
+            val duplicateCount = AtomicInteger(0)
             val skippedCount = AtomicInteger(0)
             val failedCount = AtomicInteger(0)
+            val seenHashes = repo.walls.value.mapNotNullTo(HashSet()) { it.contentHash }
             importingText = context.getString(R.string.library_importing, 0, total)
             importJob = scope.launch {
                 val currentSettings = repo.settings.value
@@ -269,13 +272,25 @@ private fun TipsyMuseRoot(demoRequest: DemoRequest?) {
                                     ensureActive()
                                     var finishedItem = false
                                     try {
-                                        val recipe = ImageStore.importAndAnalyze(context, uri, currentSettings, baseDir = repo.baseDir)
+                                        val recipe = ImageStore.importAndAnalyze(
+                                            context = context,
+                                            uri = uri,
+                                            settings = currentSettings,
+                                            baseDir = repo.baseDir,
+                                            shouldAcceptHash = { hash ->
+                                                synchronized(seenHashes) { seenHashes.add(hash) }
+                                            },
+                                        )
                                         flushMutex.withLock { pendingBatch.add(recipe) }
                                         flushPending(force = false)
                                         repo.log("Imported ${recipe.displayName} mode=${recipe.fitMode.name} rot=${recipe.rotationDegrees} face=${recipe.usedFaceDetector}")
                                         finishedItem = true
                                     } catch (e: CancellationException) {
                                         throw e
+                                    } catch (e: DuplicateImageException) {
+                                        duplicateCount.incrementAndGet()
+                                        repo.log("Skipped duplicate: ${e.message}")
+                                        finishedItem = true
                                     } catch (e: UnsupportedImageException) {
                                         skippedCount.incrementAndGet()
                                         repo.log("Skipped unsupported: ${e.message}")
@@ -320,18 +335,20 @@ private fun TipsyMuseRoot(demoRequest: DemoRequest?) {
                 flushPending(force = true)
                 importingText = null
                 importJob = null
+                val duplicates = duplicateCount.get()
                 val skipped = skippedCount.get()
                 val failed = failedCount.get()
-                if (skipped > 0) {
+                val notices = buildList {
+                    if (duplicates > 0) add(
+                        context.resources.getQuantityString(R.plurals.library_import_duplicates, duplicates, duplicates),
+                    )
+                    if (skipped > 0) add(context.getString(R.string.library_import_skipped, skipped))
+                    if (failed > 0) add(context.getString(R.string.library_import_failed, failed))
+                }
+                if (notices.isNotEmpty()) {
                     Toast.makeText(
                         context,
-                        context.getString(R.string.library_import_skipped, skipped),
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                } else if (failed > 0) {
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.library_import_failed, failed),
+                        notices.joinToString("\n"),
                         Toast.LENGTH_SHORT,
                     ).show()
                 }

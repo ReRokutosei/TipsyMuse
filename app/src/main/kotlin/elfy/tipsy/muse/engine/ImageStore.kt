@@ -11,11 +11,15 @@ import elfy.tipsy.muse.model.WallRecipe
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.InputStream
+import java.io.OutputStream
+import java.security.MessageDigest
 import java.util.UUID
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 class UnsupportedImageException(message: String, cause: Throwable? = null) : IllegalArgumentException(message, cause)
+class DuplicateImageException(message: String) : IllegalArgumentException(message)
 
 object ImageStore {
     val STATIC_IMAGE_MIME_TYPES: Set<String> = setOf(
@@ -110,11 +114,24 @@ object ImageStore {
         }
     }
 
+    internal fun copyAndSha256(input: InputStream, output: OutputStream): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(16 * 1024)
+        while (true) {
+            val read = input.read(buffer)
+            if (read <= 0) break
+            digest.update(buffer, 0, read)
+            output.write(buffer, 0, read)
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
     fun importAndAnalyze(
         context: Context,
         uri: Uri,
         settings: AppSettings,
         baseDir: File = context.filesDir,
+        shouldAcceptHash: ((String) -> Boolean)? = null,
     ): WallRecipe {
         val mime = context.contentResolver.getType(uri)?.lowercase()?.trim().orEmpty()
         if (mime.isNotEmpty() && mime !in STATIC_IMAGE_MIME_TYPES) {
@@ -133,9 +150,10 @@ object ImageStore {
             ext = ext,
             settings = settings,
             baseDir = baseDir,
+            shouldAcceptHash = shouldAcceptHash,
         ) { originalFile ->
             context.contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(originalFile).use { output -> input.copyTo(output) }
+                FileOutputStream(originalFile).use { output -> copyAndSha256(input, output) }
             } ?: error("Cannot read image")
         }
     }
@@ -147,10 +165,11 @@ object ImageStore {
         ext: String,
         settings: AppSettings,
         baseDir: File = context.filesDir,
-        writeOriginal: (File) -> Unit,
+        shouldAcceptHash: ((String) -> Boolean)? = null,
+        writeOriginal: (File) -> String?,
     ): WallRecipe {
         val originalFile = File(originalsDir(context, baseDir), "$id.$ext")
-        try {
+        val contentHash = try {
             writeOriginal(originalFile)
         } catch (t: Throwable) {
             originalFile.delete()
@@ -170,6 +189,11 @@ object ImageStore {
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
             originalFile.delete()
             throw UnsupportedImageException("Unreadable image bounds: $displayName")
+        }
+
+        if (contentHash != null && shouldAcceptHash != null && !shouldAcceptHash(contentHash)) {
+            originalFile.delete()
+            throw DuplicateImageException("Duplicate image: $displayName")
         }
         val renderedFile = File(renderedDir(context, baseDir), "$id.jpg")
         try {
@@ -220,6 +244,7 @@ object ImageStore {
                 seamSoften = settings.defaultSeamSoften,
                 enabled = true,
                 usedFaceDetector = framing.usedFaceDetector,
+                contentHash = contentHash,
             )
 
             WallpaperRenderer.renderAndSaveFull(context, recipe, renderedFile)
