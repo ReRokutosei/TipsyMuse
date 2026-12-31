@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.1.0](https://github.com/ReRokutosei/TipsyMuse/compare/v1.0.2...v1.1.0) (2026-12-31)
+
+
+### Features
+
+* **library:** add active wallpaper locate button and centered pill badge ([ccce643](https://github.com/ReRokutosei/TipsyMuse/commit/ccce6435e61191d4d458d807d1803e001958f768))
+
 ### [1.0.2](https://github.com/ReRokutosei/TipsyMuse/compare/v1.0.1...v1.0.2) (2026-12-30)
 
 ### [1.0.1](https://github.com/ReRokutosei/TipsyMuse/compare/v1.0.0...v1.0.1) (2026-12-30)
