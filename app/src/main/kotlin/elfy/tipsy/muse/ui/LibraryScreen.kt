@@ -1,6 +1,8 @@
 package elfy.tipsy.muse.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -37,14 +39,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +60,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.zIndex
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.sin
 import elfy.tipsy.muse.R
 import elfy.tipsy.muse.model.FitMode
 import elfy.tipsy.muse.model.LibraryLayoutMode
@@ -66,7 +76,6 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import kotlin.math.abs
 
 @Composable
 fun LibraryScreen(
@@ -80,6 +89,8 @@ fun LibraryScreen(
     topPadding: PaddingValues,
     initialCarouselWallId: String? = null,
     initialCarouselPage: Int = 0,
+    locateRequest: Pair<String, Int>? = null,
+    onLocateHandled: (Int) -> Unit = {},
     onCarouselPositionChanged: (String?, Int) -> Unit = { _, _ -> },
     onScrolledChanged: (Boolean) -> Unit = {},
     onImportClick: () -> Unit,
@@ -145,6 +156,8 @@ fun LibraryScreen(
                     selectionMode = selectionMode,
                     importingText = importingText,
                     topPadding = topPadding,
+                    locateRequest = locateRequest,
+                    onLocateHandled = onLocateHandled,
                     onScrolledChanged = onScrolledChanged,
                     onImportClick = onImportClick,
                     onOpenEditor = onOpenEditor,
@@ -166,6 +179,8 @@ fun LibraryScreen(
                     topPadding = topPadding,
                     initialWallId = initialCarouselWallId,
                     initialPage = initialCarouselPage,
+                    locateRequest = locateRequest,
+                    onLocateHandled = onLocateHandled,
                     onPositionChanged = onCarouselPositionChanged,
                     onImportClick = onImportClick,
                     onOpenEditor = onOpenEditor,
@@ -226,6 +241,8 @@ private fun WaterfallLibraryGrid(
     selectionMode: Boolean,
     importingText: String?,
     topPadding: PaddingValues,
+    locateRequest: Pair<String, Int>?,
+    onLocateHandled: (Int) -> Unit,
     onScrolledChanged: (Boolean) -> Unit,
     onImportClick: () -> Unit,
     onOpenEditor: (WallRecipe) -> Unit,
@@ -235,7 +252,27 @@ private fun WaterfallLibraryGrid(
 ) {
     val gridState = rememberLazyStaggeredGridState()
     val isScrolled by remember(gridState) { derivedStateOf { gridState.canScrollBackward } }
+    var activePulse by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    val pulseProgress = remember { Animatable(0f) }
+
     LaunchedEffect(isScrolled) { onScrolledChanged(isScrolled) }
+    LaunchedEffect(locateRequest, walls, selectionMode) {
+        val (targetId, token) = locateRequest ?: return@LaunchedEffect
+        val wallIdx = walls.indexOfFirst { it.id == targetId }
+        if (wallIdx >= 0) {
+            val scrollIdx = if (selectionMode) wallIdx else wallIdx + 1
+            gridState.animateScrollToItem(scrollIdx)
+            activePulse = targetId to token
+        }
+        onLocateHandled(token)
+    }
+    LaunchedEffect(activePulse) {
+        if (activePulse == null) return@LaunchedEffect
+        pulseProgress.snapTo(0f)
+        pulseProgress.animateTo(1f, tween(durationMillis = 900, easing = FastOutSlowInEasing))
+        pulseProgress.snapTo(0f)
+        activePulse = null
+    }
 
     LazyVerticalStaggeredGrid(
         state = gridState,
@@ -262,11 +299,14 @@ private fun WaterfallLibraryGrid(
 
         items(walls, key = { it.id }) { wall ->
             val isSelected = wall.id in selectedIds
+            val isPulsing = activePulse?.first == wall.id
+            val progress = if (isPulsing) pulseProgress.value else 0f
             WaterfallWallTile(
                 wall = wall,
                 isCurrent = wall.id in currentWallIds,
                 selectionMode = selectionMode,
                 isSelected = isSelected,
+                locateProgress = progress,
                 onClick = {
                     if (selectionMode) onToggleSelect(wall.id) else onOpenEditor(wall)
                 },
@@ -284,6 +324,7 @@ private fun WaterfallWallTile(
     isCurrent: Boolean,
     selectionMode: Boolean,
     isSelected: Boolean,
+    locateProgress: Float = 0f,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onToggleEnabled: () -> Unit,
@@ -295,7 +336,10 @@ private fun WaterfallWallTile(
         0.75f
     }
     val thumb = rememberFileBitmap(wall.originalPath, version = 0, maxEdge = 460)
-    val shape = RoundedCornerShape(12.dp)
+    val cornerRadius = 12.dp
+    val shape = RoundedCornerShape(cornerRadius)
+    val liftAmount = if (locateProgress > 0f) sin(locateProgress * PI).toFloat().coerceIn(0f, 1f) else 0f
+    val liftScale = 1f + 0.055f * liftAmount
     val borderMod = if (isSelected) {
         Modifier.border(2.5.dp, MiuixTheme.colorScheme.primary, shape)
     } else {
@@ -306,7 +350,16 @@ private fun WaterfallWallTile(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(aspect)
-            .clip(shape)
+            .zIndex(if (liftAmount > 0f) 1f else 0f)
+            .graphicsLayer {
+                scaleX = liftScale
+                scaleY = liftScale
+                shadowElevation = (18.dp * liftAmount).toPx()
+                this.shape = shape
+                clip = true
+                ambientShadowColor = Color.Black.copy(alpha = 0.28f)
+                spotShadowColor = Color.Black.copy(alpha = 0.34f)
+            }
             .then(borderMod)
             .background(Color(wall.solidColorArgb))
             .alpha(if (wall.enabled || selectionMode) 1f else 0.45f)
@@ -388,23 +441,70 @@ private fun WaterfallWallTile(
             }
         }
 
+        if (!isSelected && locateProgress > 0f) {
+            LocateShimmerOverlay(progress = locateProgress)
+        }
+
         if (isCurrent && !selectionMode) {
+            val badgeBg = lerpColor(
+                MiuixTheme.colorScheme.primary.copy(alpha = 0.90f),
+                MiuixTheme.colorScheme.onPrimary.copy(alpha = 0.96f),
+                liftAmount,
+            )
+            val badgeFg = lerpColor(
+                MiuixTheme.colorScheme.onPrimary,
+                MiuixTheme.colorScheme.primary,
+                liftAmount,
+            )
+            val badgeScale = 1f + 0.16f * liftAmount
             Box(
                 modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(5.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.90f))
-                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 6.dp)
+                    .fillMaxWidth(0.5f)
+                    .graphicsLayer {
+                        scaleX = badgeScale
+                        scaleY = badgeScale
+                    }
+                    .clip(CircleShape)
+                    .background(badgeBg)
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = stringResource(R.string.badge_current),
                     fontSize = 9.sp,
-                    color = MiuixTheme.colorScheme.onPrimary,
+                    color = badgeFg,
+                    maxLines = 1,
                 )
             }
         }
     }
+}
+
+@Composable
+private fun LocateShimmerOverlay(
+    progress: Float,
+) {
+    val envelope = sin(progress * PI).toFloat().coerceIn(0f, 1f)
+    val sweepCenter = lerp(-0.35f, 1.35f, progress)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.linearGradient(
+                    colorStops = arrayOf(
+                        0f to Color.Transparent,
+                        (sweepCenter - 0.30f).coerceIn(0f, 1f) to Color.Transparent,
+                        sweepCenter.coerceIn(0f, 1f) to Color.White.copy(alpha = 0.34f * envelope),
+                        (sweepCenter + 0.30f).coerceIn(0f, 1f) to Color.Transparent,
+                        1f to Color.Transparent,
+                    ),
+                    start = Offset.Zero,
+                    end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
+                ),
+            ),
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -419,6 +519,8 @@ private fun CarouselLibraryDeck(
     topPadding: PaddingValues,
     initialWallId: String?,
     initialPage: Int,
+    locateRequest: Pair<String, Int>?,
+    onLocateHandled: (Int) -> Unit,
     onPositionChanged: (String?, Int) -> Unit,
     onImportClick: () -> Unit,
     onOpenEditor: (WallRecipe) -> Unit,
@@ -435,11 +537,30 @@ private fun CarouselLibraryDeck(
         initialPage = resolvedInitialPage,
         pageCount = { walls.size },
     )
+    var activePulse by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    val pulseProgress = remember { Animatable(0f) }
+
     LaunchedEffect(pagerState, walls) {
         snapshotFlow { pagerState.settledPage }.collect { page ->
             val clamped = page.coerceIn(0, (walls.size - 1).coerceAtLeast(0))
             onPositionChanged(walls.getOrNull(clamped)?.id, clamped)
         }
+    }
+    LaunchedEffect(locateRequest, walls) {
+        val (targetId, token) = locateRequest ?: return@LaunchedEffect
+        val targetIdx = walls.indexOfFirst { it.id == targetId }
+        if (targetIdx >= 0) {
+            pagerState.animateScrollToPage(targetIdx)
+            activePulse = targetId to token
+        }
+        onLocateHandled(token)
+    }
+    LaunchedEffect(activePulse) {
+        if (activePulse == null) return@LaunchedEffect
+        pulseProgress.snapTo(0f)
+        pulseProgress.animateTo(1f, tween(durationMillis = 900, easing = FastOutSlowInEasing))
+        pulseProgress.snapTo(0f)
+        activePulse = null
     }
     val activeWall = walls.getOrNull(pagerState.currentPage.coerceIn(0, walls.lastIndex))
 
@@ -482,17 +603,22 @@ private fun CarouselLibraryDeck(
             val translateX = -pageOffset * 18f
             val isSelected = wall.id in selectedIds
             val isCurrent = wall.id in currentWallIds
+            val isPulsing = activePulse?.first == wall.id
+            val locateProgress = if (isPulsing) pulseProgress.value else 0f
+            val liftAmount = if (locateProgress > 0f) sin(locateProgress * PI).toFloat().coerceIn(0f, 1f) else 0f
+            val effectiveScale = scale * (1f + 0.03f * liftAmount)
 
             val thumb = rememberFileBitmap(wall.renderedPath, wall.renderVersion, maxEdge = 960)
-            val shape = RoundedCornerShape(14.dp)
+            val cornerRadius = 14.dp
+            val shape = RoundedCornerShape(cornerRadius)
 
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .zIndex(2f - absOffset)
                     .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
+                        scaleX = effectiveScale
+                        scaleY = effectiveScale
                         translationX = translateX
                         this.alpha = alpha
                         rotationZ = rotation
@@ -503,7 +629,13 @@ private fun CarouselLibraryDeck(
                     modifier = Modifier
                         .fillMaxHeight(0.92f)
                         .aspectRatio(phoneAspect, matchHeightConstraintsFirst = true)
-                        .clip(shape)
+                        .graphicsLayer {
+                            shadowElevation = (20.dp * liftAmount).toPx()
+                            this.shape = shape
+                            clip = true
+                            ambientShadowColor = Color.Black.copy(alpha = 0.28f)
+                            spotShadowColor = Color.Black.copy(alpha = 0.34f)
+                        }
                         .then(
                             if (isSelected) {
                                 Modifier.border(2.5.dp, MiuixTheme.colorScheme.primary, shape)
@@ -576,19 +708,41 @@ private fun CarouselLibraryDeck(
                         }
                     }
 
+                    if (!isSelected && locateProgress > 0f) {
+                        LocateShimmerOverlay(progress = locateProgress)
+                    }
+
                     if (isCurrent && !selectionMode) {
+                        val badgeBg = lerpColor(
+                            MiuixTheme.colorScheme.primary.copy(alpha = 0.90f),
+                            MiuixTheme.colorScheme.onPrimary.copy(alpha = 0.96f),
+                            liftAmount,
+                        )
+                        val badgeFg = lerpColor(
+                            MiuixTheme.colorScheme.onPrimary,
+                            MiuixTheme.colorScheme.primary,
+                            liftAmount,
+                        )
+                        val badgeScale = 1f + 0.14f * liftAmount
                         Box(
                             modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(10.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.90f))
-                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 12.dp)
+                                .fillMaxWidth(0.38f)
+                                .graphicsLayer {
+                                    scaleX = badgeScale
+                                    scaleY = badgeScale
+                                }
+                                .clip(CircleShape)
+                                .background(badgeBg)
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = stringResource(R.string.badge_current),
                                 style = MiuixTheme.textStyles.footnote2,
-                                color = MiuixTheme.colorScheme.onPrimary,
+                                color = badgeFg,
+                                maxLines = 1,
                             )
                         }
                     }

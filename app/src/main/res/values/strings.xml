@@ -40,6 +40,7 @@
     <string name="library_layout_waterfall">Waterfall</string>
     <string name="library_layout_carousel">Carousel</string>
     <string name="library_layout_switch">Switch layout</string>
+    <string name="library_locate_current">Locate active wallpaper</string>
     <string name="library_enabled">In rotation</string>
     <string name="library_paused">Paused</string>
 

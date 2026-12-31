@@ -89,6 +89,7 @@ import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.AntiTracking
 import top.yukonga.miuix.kmp.icon.symbol.SettingsFill
 import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.icon.symbol.Delete
@@ -206,6 +207,9 @@ private fun TipsyMuseRoot(demoRequest: DemoRequest?) {
     var showAboutIcons by remember { mutableStateOf(false) }
     var carouselWallId by rememberSaveable { mutableStateOf<String?>(null) }
     var carouselPage by rememberSaveable { mutableIntStateOf(0) }
+    var locateCycleIndex by remember { mutableIntStateOf(0) }
+    var locateToken by remember { mutableIntStateOf(0) }
+    var locateRequest by remember { mutableStateOf<Pair<String, Int>?>(null) }
     var editingWallId by remember { mutableStateOf<String?>(null) }
     var demoEditorOpened by rememberSaveable { mutableStateOf(false) }
     var showEmbeddedPicker by remember { mutableStateOf(false) }
@@ -630,6 +634,31 @@ private fun TipsyMuseRoot(demoRequest: DemoRequest?) {
     }
 
     val isSelectingLibrary = activeTab == MainTab.LIBRARY && selectionMode
+    val locateTargets: List<Pair<String, Int?>> = remember(
+        walls,
+        settings.target,
+        settings.separateTargets,
+        settings.lastWallId,
+        settings.lastSystemWallId,
+        settings.lastLockWallId,
+    ) {
+        val wallIds = walls.mapTo(HashSet()) { it.id }
+        if (settings.target == RotationTarget.BOTH && settings.separateTargets) {
+            val sysId = (settings.lastSystemWallId ?: settings.lastWallId)?.takeIf { it in wallIds }
+            val lockId = (settings.lastLockWallId ?: settings.lastWallId)?.takeIf { it in wallIds }
+            buildList<Pair<String, Int?>> {
+                if (sysId != null) add(sysId to R.string.target_system)
+                if (lockId != null && lockId != sysId) add(lockId to R.string.target_lock)
+            }
+        } else {
+            val id = when (settings.target) {
+                RotationTarget.SYSTEM -> settings.lastSystemWallId ?: settings.lastWallId
+                RotationTarget.LOCK -> settings.lastLockWallId ?: settings.lastWallId
+                RotationTarget.BOTH -> settings.lastWallId
+            }?.takeIf { it in wallIds }
+            if (id != null) listOf<Pair<String, Int?>>(id to null) else emptyList()
+        }
+    }
     val backdrop = rememberLayerBackdrop()
     var isLibraryScrolled by remember { mutableStateOf(false) }
     var isRotationScrolled by remember { mutableStateOf(false) }
@@ -715,6 +744,32 @@ private fun TipsyMuseRoot(demoRequest: DemoRequest?) {
                     progressiveBlur = true,
                     backdrop = backdrop,
                     isContentScrolled = isContentScrolled,
+                    navigationIcon = {
+                        if (activeTab == MainTab.LIBRARY && locateTargets.isNotEmpty()) {
+                            GlassIconButton(
+                                onClick = {
+                                    val idx = locateCycleIndex % locateTargets.size
+                                    val (targetId, labelRes) = locateTargets[idx]
+                                    locateCycleIndex = (idx + 1) % locateTargets.size
+                                    locateToken += 1
+                                    locateRequest = targetId to locateToken
+                                    if (locateTargets.size > 1 && labelRes != null) {
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(labelRes),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    }
+                                },
+                            ) {
+                                Icon(
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.AntiTracking),
+                                    contentDescription = stringResource(R.string.library_locate_current),
+                                    modifier = Modifier.size(21.dp),
+                                )
+                            }
+                        }
+                    },
                     actions = {
                         if (activeTab == MainTab.LIBRARY) {
                             GlassIconButton(
@@ -821,6 +876,12 @@ private fun TipsyMuseRoot(demoRequest: DemoRequest?) {
                     topPadding = padding,
                     initialCarouselWallId = carouselWallId,
                     initialCarouselPage = carouselPage,
+                    locateRequest = locateRequest,
+                    onLocateHandled = { token ->
+                        if (locateRequest?.second == token) {
+                            locateRequest = null
+                        }
+                    },
                     onCarouselPositionChanged = { wallId, page ->
                         carouselWallId = wallId
                         carouselPage = page
